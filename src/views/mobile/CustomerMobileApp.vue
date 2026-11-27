@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, ref, watch } from 'vue'
 import dataIcon from '../../assets/mobile-nav/data.svg?no-inline'
 import messagesIcon from '../../assets/mobile-nav/messages.svg?no-inline'
 import optionsIcon from '../../assets/mobile-nav/options.svg?no-inline'
@@ -15,7 +15,13 @@ import './equity/concept-c.css'
 
 defineProps({ orderLayout: { type: String, default: 'split' }, orderReview: Boolean, design: { type: String, default: 'baseline' }, appReview: Boolean })
 
+const MobileAccountAccess = defineAsyncComponent(() => import('./MobileAccountAccess.vue'))
+const changingPassword = ref(false)
+const loginUrl = new URL(window.location.href)
+loginUrl.searchParams.set('view', 'login')
+
 const activeTab = ref('equity')
+watch(activeTab, () => { changingPassword.value = false })
 const equityTrading = ref(null)
 let messageStorage
 try { messageStorage = globalThis.localStorage } catch { /* 受限环境保留会话内已读状态。 */ }
@@ -77,6 +83,15 @@ const tabs = [
         <EquityTrading ref="equityTrading" v-show="activeTab === 'equity'" :order-layout="orderLayout" :order-review="orderReview" :design="design" :app-review="appReview" @overlay-change="isEquityOverlayOpen = $event" @home-change="isEquityHome = $event" />
         <KeepAlive><DataPage v-if="activeTab === 'data'" :design="design" :read-history-source="readHistorySource" @overlay-change="isEquityOverlayOpen = $event" /></KeepAlive>
         <KeepAlive><MessagesPage v-if="activeTab === 'messages'" :messages="messages" @read="messageCenter.markRead($event)" @read-all="messageCenter.markRead()" @open-order="openMessageOrder" @detail-change="isMessageDetail = $event" /></KeepAlive>
+        <MobileAccountAccess v-if="activeTab === 'profile' && changingPassword" change-password @close="changingPassword = false" />
+        <section v-else-if="activeTab === 'profile'" class="mobile-profile-page" aria-label="我的">
+          <h1>我的</h1>
+          <section class="mobile-profile-settings" aria-labelledby="mobile-account-settings-title">
+            <h2 id="mobile-account-settings-title">系统设置</h2>
+            <button type="button" class="mobile-profile-action" @click="changingPassword = true">修改密码</button>
+            <a class="mobile-profile-action" :href="loginUrl.href">登录</a>
+          </section>
+        </section>
       </section>
 
       <nav v-if="isBottomNavVisible" class="bottom-nav" aria-label="主导航" :inert="isEquityOverlayOpen ? true : undefined">
@@ -145,3 +160,13 @@ const tabs = [
     </main>
   </div>
 </template>
+
+<style scoped>
+.mobile-profile-page { height: 100%; overflow-y: auto; padding: 16px 12px; }
+.mobile-profile-page h1 { margin: 0 0 24px; font-size: 20px; }
+.mobile-profile-settings { margin-bottom: 12px; padding: 16px; border-radius: 8px; background: var(--app-color-card); }
+.mobile-profile-settings h2 { margin: 0; font-size: 14px; font-weight: 500; }
+.mobile-profile-action { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--app-color-border); background: transparent; color: var(--app-color-text); text-decoration: none; font-size: 14px; }
+.mobile-profile-action:last-child { border-bottom: 0; }
+.mobile-profile-action:focus-visible { outline: 2px solid var(--app-color-accent); }
+</style>
