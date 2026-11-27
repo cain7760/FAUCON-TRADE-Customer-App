@@ -78,5 +78,8 @@ export async function enterDemoSession({ username, password, rememberPassword },
 
 export function leaveDemoSession(environment = window) {
   try { environment.sessionStorage.removeItem(accountKey) } catch { /* 仍返回登录页。 */ }
-  environment.location.assign(new URL('login.html', environment.location.href).href)
+  try { environment.sessionStorage.removeItem(credentialsKey) } catch { /* 密码记忆不可用时仍返回登录页。 */ }
+  const login = new URL(environment.location.href)
+  login.searchParams.set('view', 'login')
+  environment.location.replace(login.href)
 }

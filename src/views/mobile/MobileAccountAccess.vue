@@ -1,5 +1,7 @@
 <script setup>
 import { nextTick, ref } from 'vue'
+import { View, Hide } from '@element-plus/icons-vue'
+import MobileLoginFalcon from './components/MobileLoginFalcon.vue'
 import 'element-plus/es/components/input/style/css'
 import 'element-plus/es/components/button/style/css'
 import PasswordChangeForm from '../../components/auth/PasswordChangeForm.vue'
@@ -8,7 +10,6 @@ import { showAppMessage } from '../../plugins/message.js'
 
 const props = defineProps({ changePassword: Boolean })
 const emit = defineEmits(['close'])
-const logo = new URL('original-icons/logo-faucon-trade.png', window.location.href).href
 const rememberPassword = ref(!props.changePassword && readRememberPassword())
 const lastLogin = rememberPassword.value ? readLastRememberedDemoLogin() : { username: '', password: '' }
 const username = ref(lastLogin.username)
@@ -65,9 +66,9 @@ async function submitLogin() {
 </script>
 
 <template>
-  <section class="mobile-account-access" aria-labelledby="mobile-account-title">
+  <section class="mobile-account-access" :class="{ 'mobile-account-access--login': !recovery && !changePassword }" aria-labelledby="mobile-account-title">
+    <MobileLoginFalcon v-if="!recovery && !changePassword" />
     <header class="mobile-account-heading">
-      <img v-if="!recovery && !changePassword" :src="logo" alt="FAUCON TRADE" width="132" height="34" />
       <h1 id="mobile-account-title" ref="title" tabindex="-1">{{ changePassword ? '修改密码' : recovery ? '忘记密码' : '欢迎登录' }}</h1>
       <p v-if="!recovery && !changePassword">登录猎盈交易端，继续把握每一个交易机会。</p>
     </header>
@@ -88,7 +89,7 @@ async function submitLogin() {
         <label class="app-form-label" for="mobile-login-password">密码</label>
         <div class="mobile-login-password">
           <input id="mobile-login-password" v-model="password" name="password" :type="passwordVisible ? 'text' : 'password'" :aria-invalid="passwordInvalid" :aria-describedby="passwordInvalid ? 'mobile-login-password-error' : undefined" :autocomplete="rememberPassword ? 'current-password' : 'off'" maxlength="256" placeholder="请输入密码" @input="passwordInvalid = false" />
-          <button type="button" class="mobile-account-link" :aria-label="passwordVisible ? '隐藏密码' : '显示密码'" @click="passwordVisible = !passwordVisible">{{ passwordVisible ? '隐藏' : '显示' }}</button>
+          <button type="button" class="mobile-password-toggle" :aria-label="passwordVisible ? '隐藏密码' : '显示密码'" :aria-pressed="passwordVisible" :disabled="submitting" @click="passwordVisible = !passwordVisible"><Hide v-if="passwordVisible" aria-hidden="true" /><View v-else aria-hidden="true" /></button>
         </div>
         <p v-if="passwordInvalid" id="mobile-login-password-error" class="mobile-login-error" role="alert">请输入密码</p>
       </div>
@@ -110,7 +111,7 @@ async function submitLogin() {
   height: 100%;
   overflow-y: auto;
   padding: max(32px, env(safe-area-inset-top)) 28px 24px;
-  --el-border-radius-base: 4px;
+  --el-border-radius-base: 999px;
   --el-text-color-regular: var(--app-color-text);
   --el-text-color-placeholder: var(--app-color-text-secondary);
   --el-color-primary: var(--app-color-accent);
@@ -118,7 +119,7 @@ async function submitLogin() {
   --van-button-primary-border-color: var(--app-color-accent);
 }
 .mobile-account-heading { margin-bottom: 14px; }
-.mobile-account-heading img { display: block; object-fit: contain; margin-bottom: 28px; }
+.mobile-account-access--login { padding-top: 0; }
 .mobile-account-heading h1 { margin: 0; font-size: 26px; font-weight: 600; line-height: 1.4; }
 .mobile-account-heading p, .mobile-login-note { margin: 6px 0 0; color: var(--app-color-text-secondary); font-size: 12px; line-height: 18px; }
 .mobile-login-form, .mobile-login-field { display: grid; gap: 12px; }
@@ -127,9 +128,9 @@ async function submitLogin() {
   width: 100%;
   min-width: 0;
   height: 44px;
-  padding: 0 12px;
+  padding: 0 16px;
   border: 1px solid var(--app-color-frame);
-  border-radius: 4px;
+  border-radius: 999px;
   background: var(--app-color-control);
   color: var(--app-color-text);
   font: inherit;
@@ -138,8 +139,11 @@ async function submitLogin() {
 .mobile-login-field input:focus { outline: 1px solid var(--app-color-accent); }
 .mobile-login-field input[aria-invalid="true"] { border-color: var(--app-color-rise); }
 .mobile-login-password { position: relative; }
-.mobile-login-password input { padding-inline-end: 52px; }
-.mobile-login-password button { position: absolute; inset: 0 8px 0 auto; }
+.mobile-login-password input { padding-inline-end: 44px; }
+.mobile-password-toggle { position: absolute; inset: 0 8px 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 36px; padding: 0; border: 0; background: transparent; color: var(--app-color-text-secondary); cursor: pointer; }
+.mobile-password-toggle svg { width: 16px; height: 16px; }
+.mobile-password-toggle:hover { color: var(--app-color-text); }
+.mobile-password-toggle:focus-visible { outline: 1px solid var(--app-color-accent); outline-offset: -4px; }
 .mobile-login-options { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; }
 .mobile-account-link, .mobile-account-back { padding: 0; border: 0; background: transparent; color: var(--app-color-accent); font-size: 12px; cursor: pointer; }
 .mobile-account-confirm { margin-top: 12px; min-height: 44px; font-size: 14px; font-weight: 600; }

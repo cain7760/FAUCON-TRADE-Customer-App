@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref } from 
 import ExceptionState from './components/ExceptionState.vue'
 import { normalizeException } from './components/exceptionStates'
 import CustomerMobileApp from './views/mobile/CustomerMobileApp.vue'
+import MobileStatusBar from './views/mobile/components/MobileStatusBar.vue'
 import OrderLayoutReview from './views/mobile/OrderLayoutReview.vue'
 import EquityAppReview from './views/mobile/EquityAppReview.vue'
 
@@ -40,10 +41,18 @@ onBeforeUnmount(() => {
   <van-config-provider theme="dark">
     <div v-if="activeException" class="mobile-stage"><main class="mobile-app" aria-label="猎盈 Customer App"><ExceptionState :type="activeException" mobile @action="handleAction" /></main></div>
     <div v-else-if="isLogin" class="mobile-stage">
-      <main class="mobile-app" aria-label="猎盈 Customer App 登录"><MobileAccountAccess /></main>
+      <main class="mobile-app mobile-app--login" aria-label="猎盈 Customer App 登录"><MobileStatusBar /><MobileAccountAccess /></main>
     </div>
     <EquityAppReview v-else-if="isAppReview" :initial-design="previewParams.has('appDesign') ? appDesign : 'focus'" />
     <OrderLayoutReview v-else-if="isOrderReview" :initial-layout="orderLayout" />
     <CustomerMobileApp v-else :order-layout="orderLayout" :design="appDesign" />
   </van-config-provider>
 </template>
+
+<style scoped>
+.mobile-app--login:has(.mobile-login-falcon) > :deep(.status-bar) {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 2;
+}
+</style>

@@ -8,7 +8,9 @@ import headerGoldArcs from '../../assets/brand/header-gold-arcs.svg'
 import EquityTrading from './equity/EquityTrading.vue'
 import DataPage from './equity/EquityHistoricalData.vue'
 import MessagesPage from '../messages/MessagesPage.vue'
+import MobileStatusBar from './components/MobileStatusBar.vue'
 import { createMessageCenter } from '../../store/messageCenter.js'
+import { leaveDemoSession } from '../../domain/auth/demoSession.js'
 import { showAppMessage } from '../../plugins/message.js'
 import './equity/focus-design.css'
 import './equity/concept-c.css'
@@ -58,39 +60,31 @@ const tabs = [
 <template>
   <div class="mobile-stage">
     <main class="mobile-app" :class="{ 'mobile-app--baseline': design === 'baseline', 'mobile-app--focus': design === 'focus', 'mobile-app--concept-c': design === 'c', 'mobile-app--equity': activeTab === 'equity', 'mobile-app--equity-home': activeTab === 'equity' && isEquityHome }" aria-label="猎盈 Customer App">
-      <header class="status-bar" :class="{ 'status-bar--equity': activeTab === 'equity' && isEquityHome }" aria-label="系统状态栏" :inert="isEquityOverlayOpen ? true : undefined">
+      <MobileStatusBar :class="{ 'status-bar--equity': activeTab === 'equity' && isEquityHome }" :inert="isEquityOverlayOpen ? true : undefined">
         <span v-if="design === 'baseline' && activeTab === 'equity' && isEquityHome" class="mobile-equity-brand-mark" aria-hidden="true"><img :src="assetUrl('logo-faucon-trade.png')" alt=""></span>
         <img v-if="design === 'baseline' && activeTab === 'equity' && isEquityHome" class="mobile-equity-brand-wave" :src="headerGoldArcs" alt="" aria-hidden="true">
-        <span class="status-time">9:41</span>
-        <span class="dynamic-island" aria-hidden="true"></span>
-        <span class="status-indicators" aria-hidden="true">
-          <svg class="status-cellular" viewBox="0 0 18 14">
-            <path d="M1 13V10.5h2V13zm4 0V8h2v5zm4 0V5.5h2V13zm4 0V2h2v11z" />
-          </svg>
-          <svg class="status-wifi" viewBox="0 0 18 14">
-            <path d="M1.5 4.5a11 11 0 0 1 15 0M4.5 7.5a6.7 6.7 0 0 1 9 0M7.5 10.5a2.4 2.4 0 0 1 3 0" />
-            <circle cx="9" cy="12.2" r=".8" />
-          </svg>
-          <svg class="status-battery" viewBox="0 0 25 14">
-            <rect x=".75" y="1.25" width="20" height="11.5" rx="3" />
-            <path class="battery-level" d="M3.2 3.6h13.4v6.8H3.2z" />
-            <path class="battery-cap" d="M22.3 4.7v4.6a2.4 2.4 0 0 0 0-4.6" />
-          </svg>
-        </span>
-      </header>
+      </MobileStatusBar>
 
       <section class="mobile-content" aria-label="页面内容">
         <EquityTrading ref="equityTrading" v-show="activeTab === 'equity'" :order-layout="orderLayout" :order-review="orderReview" :design="design" :app-review="appReview" @overlay-change="isEquityOverlayOpen = $event" @home-change="isEquityHome = $event" />
         <KeepAlive><DataPage v-if="activeTab === 'data'" :design="design" :read-history-source="readHistorySource" @overlay-change="isEquityOverlayOpen = $event" /></KeepAlive>
         <KeepAlive><MessagesPage v-if="activeTab === 'messages'" :messages="messages" @read="messageCenter.markRead($event)" @read-all="messageCenter.markRead()" @open-order="openMessageOrder" @detail-change="isMessageDetail = $event" /></KeepAlive>
         <MobileAccountAccess v-if="activeTab === 'profile' && changingPassword" change-password @close="changingPassword = false" />
-        <section v-else-if="activeTab === 'profile'" class="mobile-profile-page" aria-label="我的">
+        <section v-else-if="activeTab === 'profile'" class="profile-page mobile-profile-page" aria-label="我的">
           <h1>我的</h1>
           <section class="mobile-profile-settings" aria-labelledby="mobile-account-settings-title">
             <h2 id="mobile-account-settings-title">系统设置</h2>
             <button type="button" class="mobile-profile-action" @click="changingPassword = true">修改密码</button>
             <a class="mobile-profile-action" :href="loginUrl.href">登录</a>
           </section>
+          <section class="profile-demo-settings" aria-labelledby="demo-time-title">
+            <h2 id="demo-time-title">演示交易时间</h2>
+            <div class="equity-demo-time-controls" role="group" aria-labelledby="demo-time-title">
+              <button type="button" :aria-pressed="equityTrading?.tradingTimeMode === 'trading'" @click="equityTrading?.setTradingTimeMode('trading')">交易时间</button>
+              <button type="button" :aria-pressed="equityTrading?.tradingTimeMode === 'non-trading'" @click="equityTrading?.setTradingTimeMode('non-trading')">非交易时间</button>
+            </div>
+          </section>
+          <van-button class="mobile-profile-logout" round @click="leaveDemoSession()">退出登录</van-button>
         </section>
       </section>
 
@@ -162,6 +156,16 @@ const tabs = [
 </template>
 
 <style scoped>
+.profile-page { padding: 16px 12px; }
+.profile-page h1 { margin: 0 0 24px; font-size: 20px; }
+.profile-demo-settings { padding: 16px; border-radius: 8px; background: var(--app-color-surface); }
+.profile-demo-settings h2 { margin: 0 0 12px; font-size: 14px; font-weight: 400; }
+.equity-demo-time-controls { display: flex; align-items: center; gap: 12px; }
+.equity-demo-time-controls button { min-height: 28px; padding: 0 6px; border: 0; border-radius: 3px; background: transparent; color: var(--app-color-text-secondary); font-size: 12px; }
+.equity-demo-time-controls button[aria-pressed="true"] { color: var(--app-color-accent); }
+</style>
+
+<style scoped>
 .mobile-profile-page { height: 100%; overflow-y: auto; padding: 16px 12px; }
 .mobile-profile-page h1 { margin: 0 0 24px; font-size: 20px; }
 .mobile-profile-settings { margin-bottom: 12px; padding: 16px; border-radius: 8px; background: var(--app-color-card); }
@@ -169,4 +173,5 @@ const tabs = [
 .mobile-profile-action { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--app-color-border); background: transparent; color: var(--app-color-text); text-decoration: none; font-size: 14px; }
 .mobile-profile-action:last-child { border-bottom: 0; }
 .mobile-profile-action:focus-visible { outline: 2px solid var(--app-color-accent); }
+.mobile-profile-logout { display: block; width: calc(100% - 48px); margin: 48px auto 0; --van-button-default-background: var(--app-color-card); --van-button-default-border-color: var(--app-color-frame); --van-button-default-color: var(--app-color-text); }
 </style>
