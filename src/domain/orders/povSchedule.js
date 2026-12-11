@@ -54,7 +54,7 @@ export function resolvePovExecutionTime(symbol, range, now = new Date()) {
 
 export function povParticipationError(value) {
   const participation = Number(value)
-  return Number.isInteger(participation) && participation >= 1 && participation <= 25 ? '' : '市场成交占比须为 1%–25%'
+  return Number.isInteger(participation) && participation >= 1 && participation <= 20 ? '' : '市场成交占比须为 1%–20%'
 }
 
 export function povExecutionTimeError(symbol, range, now = new Date()) {

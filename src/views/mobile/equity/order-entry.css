@@ -222,6 +222,7 @@
 .ticket-algorithm-tabs .van-tab--card:last-child { border-radius: 0 3px 3px 0; }
 .ticket-algorithm-tabs .van-tab--active { z-index: 1; outline: 1px solid var(--app-color-accent); outline-offset: 0; background: var(--app-color-accent-soft); color: var(--app-color-accent); font-weight: 600; }
 .ticket-algorithm-tabs [role="tab"]:focus-visible { outline: 2px solid var(--app-color-accent); outline-offset: -2px; }
+.ticket-algorithm-params { padding-top: 16px; }
 .ticket-settings > label, .ticket-algorithm-params > label { display: block; margin: 20px 0 8px; }
 .ticket-settings :is(.app-select-field, input) { min-height: 44px; padding: 0 12px; }
 .ticket-settings > :is(input, .app-select-field) { width: 100%; }

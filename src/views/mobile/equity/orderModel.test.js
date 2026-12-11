@@ -6,7 +6,7 @@ const symbol = { code: '000001', market: 'SZ', price: 11.78 }
 const draft = { type: 'limit', price: 11.78, mode: 'quantity', value: 900, unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: 'DMA', pov: { hours: 1, minutes: 0, participation: 10 } }
 const estimate = d => orderEstimates(d, symbol, demoOrderCash.TZS_T0, 9300)
 test('执行算法仅保留 Customer 四个选项及名称，不添加解释文案', () => {
-  assert.deepEqual(algorithmOptions, [{ value: 'POV', label: 'POV' }, { value: 'DMA', label: 'DMA' }, { value: 'TWAP', label: 'TWAP' }, { value: 'VWAP', label: 'VWAP' }])
+  assert.deepEqual(algorithmOptions, [{ value: 'DMA', label: 'DMA' }, { value: 'POV', label: 'POV' }, { value: 'TWAP', label: 'TWAP' }, { value: 'VWAP', label: 'VWAP' }])
 })
 test('港股标准与手工标的仅限价，隐藏选项之外仍拦截市价预览', () => {
   for (const isManual of [false, true]) {
@@ -59,12 +59,23 @@ test('无标的或零价不产生 Infinity 或错误容量', () => {
   assert.equal(estimate({ ...draft, mode: 'amount', price: 0 }).buy, 0)
 })
 test('POV 时间和占比边界', () => {
-  assert.ok(validPov(draft.pov)); assert.ok(validPov({ hours: 6, minutes: 30, participation: 25 }))
-  for (const pov of [{ hours: 6, minutes: 31, participation: 10 }, { hours: 7, minutes: 0, participation: 10 }, { hours: 0, minutes: 0, participation: 10 }, { hours: 24, minutes: 0, participation: 10 }, { hours: 1, minutes: 60, participation: 10 }, { hours: 1, minutes: 0, participation: 26 }, { hours: '', minutes: 10, participation: 10 }]) assert.equal(validPov(pov), false)
+  assert.ok(validPov(draft.pov)); assert.ok(validPov({ hours: 6, minutes: 30, participation: 20 }))
+  for (const pov of [{ hours: 6, minutes: 31, participation: 10 }, { hours: 7, minutes: 0, participation: 10 }, { hours: 0, minutes: 0, participation: 10 }, { hours: 24, minutes: 0, participation: 10 }, { hours: 1, minutes: 60, participation: 10 }, { hours: 1, minutes: 0, participation: 21 }, { hours: '', minutes: 10, participation: 10 }]) assert.equal(validPov(pov), false)
 })
-test('默认算法遵循上海时区 A 股 14:55 分界', () => {
-  assert.equal(defaultOrderAlgorithm('SZ', new Date('2026-10-19T06:54:59Z')), 'POV')
-  assert.equal(defaultOrderAlgorithm('SH', new Date('2026-10-19T06:55:00Z')), 'DMA')
+test('POV、TWAP、VWAP 均接受1%和20%，拒绝超限及非整数占比', () => {
+  for (const algorithm of ['POV', 'TWAP', 'VWAP']) {
+    for (const participation of [1, 20, 0, 21, 25, 1.5, NaN]) {
+      const value = { ...draft, algorithm, pov: { hours: 1, minutes: 0, participation } }
+      const error = orderError(value, symbol, estimate(value), 'buy')
+      if ([1, 20].includes(participation)) assert.equal(error, '')
+      else assert.match(error, /成交占比/)
+    }
+  }
+})
+test('新订单默认 DMA，不受市场与交易时段影响', () => {
+  for (const market of ['SZ', 'SH', 'HK', 'US', undefined]) {
+    for (const time of ['2026-10-19T02:00:00Z', '2026-10-19T06:55:00Z']) assert.equal(defaultOrderAlgorithm(market, new Date(time)), 'DMA')
+  }
 })
 test('金额预估按分计算，不受浮点截断误差影响', () => {
   assert.equal(estimate({ ...draft, price: 11.79, value: 20000 }).buyAmount, 235800)

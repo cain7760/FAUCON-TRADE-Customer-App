@@ -23,6 +23,21 @@ function setupTable(kind, rows, extra = {}) {
   return { props, events, state: component.setup(props, { expose() {}, emit: (...args) => events.push(args) }) }
 }
 
+test('基线持仓先展示持仓/市值、均价/最新价和浮动盈亏，保留其余字段及排序', () => {
+  const columns = recordTableColumns('positions', 'baseline')
+  assert.deepEqual(columns.map(column => column.key), ['holdingQty', 'price', 'floatingProfit', 'dailyRealizedProfit', 'available', 'opening', 'marginOccupied', 'marginRate', 'account', 'market', 'currency', 'direction'])
+  const row = { qty: 9300, available: 9000, value: 109554, cost: 11.7, price: 11.78, market: 'SZ', change: .08 }
+  assert.equal(columns[0].title, '持仓')
+  assert.equal(columns[0].secondTitle, '市值')
+  assert.equal(columns[0].value(row), '9,300')
+  assert.equal(columns[0].second(row), '109,554.00')
+  assert.equal(columns[1].value(row), '11.70')
+  assert.equal(columns[1].second(row), '11.78')
+  assert.equal(columns.find(column => column.key === 'available').value(row), '9,000')
+  const records = [{ ...row, id: 'large', qty: 10000 }, { ...row, id: 'small', qty: 100 }]
+  assert.deepEqual(sorting.sortTableRecords(records, 'positions', columns[0], 'ascending').map(row => row.id), ['small', 'large'])
+})
+
 test('委托优先展示状态与成交进度，26项字段完整；成交移除算法和两项备注，其余17项顺序保持不变', () => {
   for (const [kind, expected] of [['orders', orderKeys], ['trades', tradeKeys]]) {
     const columns = recordTableColumns(kind, 'baseline')

@@ -35,6 +35,48 @@ const emit = defineEmits(['overlay-change', 'home-change'])
 const activeList = ref('positions')
 const displayMode = ref('table')
 const focusDisplayMode = ref('list')
+const summaryCollapsed = ref(false)
+// 基线数据行约53px；表格与卡片均滚过约4行的距离后才收起。
+const summaryCollapseDistance = 4 * 53
+let summaryLayoutPending = false, summaryLayoutVersion = 0, scrollTouchY = null
+function recordScroller(target) {
+  return target?.closest?.('.equity-table-scroll, .equity-records')
+}
+async function collapseSummary(collapsed) {
+  if (summaryCollapsed.value === collapsed) return
+  const version = ++summaryLayoutVersion
+  summaryLayoutPending = true
+  summaryCollapsed.value = collapsed
+  await nextTick()
+  // 容器增高可能自动修正 scrollTop，等布局稳定后再接受回顶事件。
+  const frame = globalThis.requestAnimationFrame || (callback => callback())
+  frame(() => frame(() => {
+    if (version === summaryLayoutVersion) summaryLayoutPending = false
+  }))
+}
+function handleRecordScroll(event) {
+  if (props.design !== 'baseline' || isOverlayOpen.value || summaryLayoutPending) return
+  const scroller = recordScroller(event.target)
+  if (!scroller || scroller !== event.target || !scroller.getClientRects().length) return
+  if (!summaryCollapsed.value && scroller.scrollTop >= summaryCollapseDistance) collapseSummary(true)
+  else if (summaryCollapsed.value && scroller.scrollTop <= 1) collapseSummary(false)
+}
+function restoreSummaryAtTop(target) {
+  const scroller = recordScroller(target)
+  if (scroller && scroller.scrollTop <= 1) collapseSummary(false)
+}
+function handleRecordWheel(event) {
+  if (event.deltaY < 0 && Math.abs(event.deltaY) > Math.abs(event.deltaX)) restoreSummaryAtTop(event.target)
+}
+function handleRecordTouch(event) {
+  const y = event.touches[0]?.clientY
+  if (scrollTouchY != null && y > scrollTouchY) restoreSummaryAtTop(event.target)
+  scrollTouchY = y
+}
+function handleRecordKey(event) {
+  if (['ArrowUp', 'PageUp', 'Home'].includes(event.key)) restoreSummaryAtTop(event.target)
+}
+watch([activeList, displayMode, () => props.design], () => collapseSummary(false))
 const focusColumns = reactive(Object.fromEntries(listTabs.map(tab => [tab.key, focusDefaultColumnKeys(tab.key)])))
 const focusRecordOrder = reactive({ list: {}, table: {} })
 const refreshKeys = reactive({ positions: 0, orders: 0, trades: 0 })
@@ -95,11 +137,12 @@ function refreshRecords(kind) { refreshKeys[kind] += 1 }
 function restoreHistoryFocus() { nextTick(() => historyReturnFocus?.isConnected ? historyReturnFocus.focus() : restoreFocus()) }
 function openFilters(onlyAccounts, event) { returnFocus = event.currentTarget; accountOnly.value = onlyAccounts; filterVisible.value = true }
 function applyFilters(value) {
+  collapseSummary(false)
   if (accountOnly.value) selectedAccounts.value = value.accounts
   if (!accountOnly.value) { applied[activeList.value] = value.filters; searchDrafts[activeList.value] = value.filters.symbol }
 }
-function resetFilters() { applied[activeList.value] = defaultFilters(); searchDrafts[activeList.value] = '' }
-function search(kind) { applied[kind] = { ...applied[kind], symbol: searchDrafts[kind] } }
+function resetFilters() { collapseSummary(false); applied[activeList.value] = defaultFilters(); searchDrafts[activeList.value] = '' }
+function search(kind) { collapseSummary(false); applied[kind] = { ...applied[kind], symbol: searchDrafts[kind] } }
 function clearSearch(kind, event) {
   searchDrafts[kind] = ''
   applied[kind] = { ...applied[kind], symbol: '' }
@@ -218,12 +261,12 @@ function confirmOrder(snapshot, respond) {
 
 <template>
   <section class="equity-page" aria-label="权益交易">
-    <div v-show="!selectedRecord || isPositionDetail || isFocusDesign" class="equity-workspace" :inert="isOverlayOpen || selectedRecord ? true : undefined">
+    <div v-show="!selectedRecord || isPositionDetail || isFocusDesign" class="equity-workspace" :inert="isOverlayOpen || selectedRecord ? true : undefined" @scroll.capture="handleRecordScroll" @wheel.passive="handleRecordWheel" @touchstart.passive="scrollTouchY = $event.touches[0]?.clientY" @touchmove.passive="handleRecordTouch" @touchend.passive="scrollTouchY = null" @keydown="handleRecordKey">
       <header class="equity-page-header">
         <div class="equity-page-title"><h1>权益交易</h1></div>
         <EquityAccountTrigger :label="accountSummary" :compact="!isFocusDesign" aria-label="选择下单账户" @click="openFilters(true, $event)" />
       </header>
-      <EquityAccountSummary v-if="design === 'baseline'" class="equity-portfolio-summary" :summary="portfolioOverview" visible compact />
+      <EquityAccountSummary v-if="design === 'baseline'" v-show="!summaryCollapsed" class="equity-portfolio-summary" :summary="portfolioOverview" visible compact />
       <van-tabs v-model:active="activeList" class="equity-list-tabs" :ellipsis="false" :swipe-threshold="3" :duration="0">
         <van-tab v-for="list in listTabs" :key="list.key" :name="list.key" :title="`${list.label}（${records[list.key].length}）`">
           <template #title><span class="equity-tab-title"><component v-if="design === 'baseline'" :is="list.key === 'positions' ? Suitcase : list.key === 'orders' ? Tickets : Refresh" class="equity-tab-icon" aria-hidden="true" /><span>{{ design === 'baseline' ? list.label.replace('所有', '') : list.label }}</span><span class="equity-tab-total app-numeric" :class="{ 'equity-tab-total--baseline': !isFocusDesign }">{{ records[list.key].length }}</span></span></template>

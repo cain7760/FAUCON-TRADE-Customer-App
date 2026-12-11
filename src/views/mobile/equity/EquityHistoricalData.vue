@@ -14,7 +14,8 @@ import { useHistoryRecords } from '../../data/useHistoryRecords.js'
 const props = defineProps({ design: { type: String, default: 'baseline' }, readHistorySource: { type: Function, default: () => ({ orders: [], trades: [] }) } })
 const emit = defineEmits(['overlay-change'])
 const { kind: historyKind, state, draft, rows, loadedRows, hasMore, loadMore, maxDate, query, reset, sortBy, accountIds } = useHistoryRecords({ readSource: () => props.readHistorySource(), accounts })
-const historyTabs = [...recordTabs, { key: 'confirmations', label: '交易确认书' }]
+// 交易确认书下一期开放，先保留模块实现并隐藏入口。
+const historyTabs = [...recordTabs]
 const kind = ref('orders')
 watch(kind, value => { if (value !== 'confirmations') historyKind.value = value })
 const loading = ref(false), listVersion = ref(0)
@@ -52,7 +53,7 @@ function sortChange(value) { sortBy(value.key, value.direction === 'none' ? null
 </script>
 
 <template>
-  <section class="equity-page history-data-page" :class="{ 'history-data-page--overlay-nav': design === 'baseline', 'history-data-page--confirmations': kind === 'confirmations' }" aria-label="历史交易记录">
+  <section class="equity-page history-data-page" aria-label="历史交易记录">
     <div class="equity-workspace" :inert="overlayOpen ? true : undefined">
       <header class="equity-page-header"><div class="equity-page-title"><h1>数据</h1></div></header>
       <van-tabs v-model:active="kind" class="equity-list-tabs" :ellipsis="false" :duration="0">
@@ -66,7 +67,8 @@ function sortChange(value) { sortBy(value.key, value.direction === 'none' ? null
             <p v-if="state.error" class="filter-error history-data-message" role="alert">{{ state.error }}</p>
             <p class="history-data-context" role="status">{{ state.applied.range[0] }} 至 {{ state.applied.range[1] }} · 共 {{ rows.length }} 条</p>
             <EquityRecordsTable v-if="loadedRows.length" :key="listVersion" :kind="kind" :records="loadedRows" :design="design" readonly :custom-columns="tableColumns" :sort-state="state.sort" :label-override="label" @sort-change="sortChange">
-              <template #append><VanList v-model:loading="loading" :finished="!hasMore" :offset="80" class="history-data-load" @load="loadNextBatch" /></template>
+              <!-- 1px 容差覆盖滚动高度取整，避免触底后仍差半像素而无法追加。 -->
+              <template #append><VanList v-model:loading="loading" :finished="!hasMore" :offset="1" class="history-data-load" @load="loadNextBatch" /></template>
             </EquityRecordsTable>
             <div v-else class="equity-empty"><p>没有符合条件的历史记录</p><van-button size="small" plain @click="reset">重置筛选</van-button></div>
           </div>
@@ -89,9 +91,8 @@ function sortChange(value) { sortBy(value.key, value.direction === 'none' ? null
 .history-data-page { min-height: 0; height: 100%; }
 .history-data-page > .equity-workspace > .equity-page-header,
 .history-data-page > .equity-workspace > .equity-list-tabs > :deep(.van-tabs__wrap) { background: transparent; }
-.history-data-page--overlay-nav { padding-bottom: var(--mobile-bottom-nav-height); }
-/* 确认书的操作栏参与页面布局，内容区已在主导航上方，无需重复预留导航高度。 */
-.history-data-page--confirmations { padding-bottom: 0; }
+/* 手机容器已预留主导航；历史页无悬浮下单按钮，列表无需额外的底部留白。 */
+.history-data-page > .equity-workspace { --equity-order-clearance: 0px; }
 .history-data-context, .history-data-message { flex: none; margin: 0; padding: 4px 12px 8px; font-size: 11px; color: var(--app-color-text-secondary); }
 .history-data-message { color: var(--app-color-rise); }
 .history-data-load { position: sticky; left: 0; color: var(--app-color-text-secondary); }

@@ -6,7 +6,8 @@ import { averageFillPrice, filledAmount } from './orderCalculations.js'
 
 const timeLabel = value => value ? String(value).slice(-8) : '--'
 export function recordTableColumns(kind, design = 'default') {
-  if (kind === 'positions') return [
+  if (kind === 'positions') {
+    const columns = [
     { key: 'price', title: '持仓均价', secondTitle: '最新价', width: 64, value: row => price(row.cost, row.market), second: row => price(row.price, row.market), secondTone: row => pnlClass(row.change) },
     { key: 'floatingProfit', title: '浮动盈亏', width: 76, value: row => signedMoney(row.floatingProfit), tone: row => row.floatingProfit >= 0 ? 'equity-positive' : 'equity-negative' },
     { key: 'dailyRealizedProfit', title: '当日实现盈亏', width: 112, value: row => signedMoney(row.dailyRealizedProfit), tone: row => pnlClass(row.dailyRealizedProfit), hint: '仅展示当日该持仓券平仓参考盈亏，不含手续费、佣金等费用；当日实现盈亏 =（平仓价 − 持仓均价）× 平仓股数；持仓均价按建仓先进先出规则计算，展示币种为标的对应的交易币种。' },
@@ -25,7 +26,18 @@ export function recordTableColumns(kind, design = 'default') {
       { key: 'orderRemark', title: '下单备注', width: 104, text: true, wrap: true, value: row => row.orderRemark || '--' },
       { key: 'traderRemark', title: '交易员备注', width: 104, text: true, wrap: true, value: row => row.traderRemark || '--' },
     ]),
-  ]
+    ]
+    if (design !== 'baseline') return columns
+    const byKey = Object.fromEntries(columns.map(column => [column.key, column]))
+    return [
+      { ...byKey.holdingQty, title: '持仓', secondTitle: '市值', width: byKey.valueWan.width, second: byKey.valueWan.value, secondTone: undefined },
+      { ...byKey.price, title: '均价' },
+      byKey.floatingProfit,
+      ...columns.filter(column => !['price', 'floatingProfit', 'valueWan'].includes(column.key)).map(column => column.key === 'holdingQty'
+        ? { key: 'available', title: '可用数量', width: column.width, value: column.second, tone: column.secondTone }
+        : column),
+    ]
+  }
   const account = { key: 'account', title: '下单账户', width: 96, text: true, value: row => accountLabel(row.account) }
   if (kind === 'orders') return orderTableColumns
   // Customer TradesTable / tradeColumnOptions 的完整业务字段，标的名称与代码仍合并固定。

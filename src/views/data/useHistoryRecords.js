@@ -10,7 +10,7 @@ export function useHistoryRecords({ readSource = () => ({}), accounts = [], now 
   const kind = ref('orders')
   const states = reactive(Object.fromEntries(['orders', 'trades'].map(key => {
     const draft = defaultHistoryFilters(today.value)
-    return [key, { draft, applied: cloneHistoryFilters(draft), page: 1, pageSize: 20, sort: {}, error: '' }]
+    return [key, { draft, applied: cloneHistoryFilters(draft), page: 1, pageSize: 50, sort: {}, error: '' }]
   })))
   const state = computed(() => states[kind.value])
   const draft = computed(() => state.value.draft)

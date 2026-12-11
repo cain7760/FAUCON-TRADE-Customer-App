@@ -9,16 +9,13 @@ import { demoCnyExchangeRates } from './positionCurrency.js'
 export const demoOrderCash = { TZS_T0: 945527.41, TZS_T1: 620800, TZS_T2: 0, TZS_T3: 0, TZS_T4: 0, TZS_T5: 0, TZS_T6: 0, TZS_T7: 0 }
 export const largeOrderAmount = 8_000_000
 export const algorithmOptions = [
-  { value: 'POV', label: 'POV' },
   { value: 'DMA', label: 'DMA' },
+  { value: 'POV', label: 'POV' },
   { value: 'TWAP', label: 'TWAP' },
   { value: 'VWAP', label: 'VWAP' },
 ]
-export function defaultOrderAlgorithm(market, now = new Date()) {
-  const cutoff = { A: 895, SH: 895, SZ: 895, HK: 955 }[market]
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Shanghai', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(part => [part.type, part.value]))
-  return cutoff != null && Number(parts.hour) * 60 + Number(parts.minute) >= cutoff ? 'DMA' : 'POV'
-}
+// 新订单默认 DMA；编辑已有订单时由 amendmentDraft 保留原算法。
+export function defaultOrderAlgorithm() { return 'DMA' }
 export const normalizeOrderAlgorithm = value => value === 'none' ? 'DMA' : value
 export const isScheduledAlgorithm = value => ['POV', 'TWAP', 'VWAP'].includes(value)
 export function validPov(parameters, symbol = {}, now = new Date()) {

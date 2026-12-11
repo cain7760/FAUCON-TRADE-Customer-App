@@ -122,13 +122,13 @@ test('预览警告不决定成交结果，提交时资金充足仍可成功', as
 test('四种算法确认才生效，取消保留原参数，旧 none 归并 DMA', t => {
   const scope = vue.effectScope(); t.after(() => scope.stop())
   const form = scope.run(() => setup({ action: 'new' }, 'split', { design: 'baseline' }))
-  assert.deepEqual(form.algorithmDialogOptions.value.map(option => option.value), ['POV', 'DMA', 'TWAP', 'VWAP'])
+  assert.deepEqual(form.algorithmDialogOptions.value.map(option => option.value), ['DMA', 'POV', 'TWAP', 'VWAP'])
   form.draft.algorithm = 'DMA'
   for (const value of ['POV', 'TWAP', 'VWAP']) {
     form.selectAlgorithm(value); assert.equal(form.page.value, 'algorithm'); assert.equal(form.draft.algorithm, 'DMA')
     form.back(); assert.equal(form.draft.algorithm, 'DMA')
-    form.selectAlgorithm(value); form.algorithmDraft.participation = 26; form.applyAlgorithm(); assert.equal(form.page.value, 'algorithm')
-    form.algorithmDraft.participation = 25; form.applyAlgorithm(); assert.equal(form.draft.algorithm, value)
+    form.selectAlgorithm(value); form.algorithmDraft.participation = 21; form.applyAlgorithm(); assert.equal(form.page.value, 'algorithm')
+    form.algorithmDraft.participation = 20; form.applyAlgorithm(); assert.equal(form.draft.algorithm, value)
     assert.deepEqual(form.draft.pov.executionTime, ['', ''])
     form.draft.algorithm = 'DMA'
   }
@@ -665,10 +665,10 @@ test('算法弹窗取消丢弃临时参数，确认仅应用算法且保留下�
   form.navigate('algorithm')
   assert.equal(form.algorithmDraft.value, 'POV')
   assert.equal(form.algorithmDraft.participation, 10)
-  Object.assign(form.algorithmDraft, { hours: 2, minutes: 30, participation: 25, executionTime: ['', ''] })
+  Object.assign(form.algorithmDraft, { hours: 2, minutes: 30, participation: 20, executionTime: ['', ''] })
   form.applyAlgorithm(); await vue.nextTick()
   assert.equal(form.page.value, 'form')
-  assert.deepEqual(form.draft.pov, { hours: 2, minutes: 30, participation: 25, executionTime: ['', ''] })
+  assert.deepEqual(form.draft.pov, { hours: 2, minutes: 30, participation: 20, executionTime: ['', ''] })
   assert.equal(form.draft.price, 11.78)
   assert.equal(form.draft.value, 900)
   scope.stop()
@@ -678,10 +678,10 @@ test('算法弹窗无效POV不能保存，Escape只取消弹窗且保留草稿',
   const scope = vue.effectScope(), form = scope.run(() => setup({ action: 'new' }))
   Object.assign(form.draft, { algorithm: 'POV', value: 900 })
   form.navigate('algorithm')
-  Object.assign(form.algorithmDraft, { hours: 0, minutes: 0, participation: 26 })
+  Object.assign(form.algorithmDraft, { hours: 0, minutes: 0, participation: 21 })
   form.applyAlgorithm()
   assert.equal(form.page.value, 'algorithm')
-  assert.equal(form.draft.pov.participation, 25)
+  assert.equal(form.draft.pov.participation, 20)
   let prevented = false
   form.handleKeyboard({ key: 'Escape', preventDefault() { prevented = true } })
   await vue.nextTick()

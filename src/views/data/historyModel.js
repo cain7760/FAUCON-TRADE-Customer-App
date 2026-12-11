@@ -2,7 +2,7 @@
 export const historyTimeZone = 'Asia/Shanghai'
 export const historyOrderStatuses = ['未报', '待报', '已报', '待改', '待撤', '部撤', '撤单', '部成', '全成', '拒单', '异常']
 export const historyAccounts = [{ id: 'TZS_T0', name: '自营一号' }, { id: 'TZS_T1', name: '自营二号' }]
-export const historyTabs = [{ key: 'orders', label: '历史委托' }, { key: 'trades', label: '历史成交' }]
+export const historyTabs = [{ key: 'orders', label: '历史订单' }, { key: 'trades', label: '历史成交' }]
 
 export function historyToday(now = new Date()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: historyTimeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(now).map(part => [part.type, part.value]))
@@ -104,5 +104,5 @@ function csvCell(value) {
 export function historyCsv(kind, rows, range) {
   const columns = historyColumns[kind]
   const lines = [columns.map(column => column.label), ...rows.map(row => columns.map(column => historyCell(row, column.key)))]
-  return { filename: `${kind === 'orders' ? '历史委托' : '历史成交'}_${range[0]}_${range[1]}.csv`, content: `\ufeff${lines.map(line => line.map(csvCell).join(',')).join('\r\n')}`, count: rows.length }
+  return { filename: `${kind === 'orders' ? '历史订单' : '历史成交'}_${range[0]}_${range[1]}.csv`, content: `\ufeff${lines.map(line => line.map(csvCell).join(',')).join('\r\n')}`, count: rows.length }
 }

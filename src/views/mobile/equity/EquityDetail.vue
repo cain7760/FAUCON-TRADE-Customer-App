@@ -3,12 +3,11 @@ import EquitySheetClose from './EquitySheetClose.vue'
 import { computed, ref } from 'vue'
 import { showAppMessage } from '../../../plugins/message.js'
 import { detailSections, listTabs } from './model.js'
-import { recordTableColumns } from './recordTableColumns.js'
 import EquityOrderStatus from './EquityOrderStatus.vue'
 const props = defineProps({ kind: { type: String, required: true }, record: { type: Object, required: true }, index: { type: Number, required: true }, drawer: Boolean, priorityContent: Boolean })
 const emit = defineEmits(['back', 'action'])
 const sections = computed(() => detailSections(props.kind, props.record, props.index))
-// 持仓抽屉沿用外部基线表格的列顺序，表外补充字段放在末尾。
+// 抽屉保留既有字段与顺序，不随列表的双行列合并而丢失或重复字段。
 const displayedSections = computed(() => {
   if (props.priorityContent) {
     const keys = props.kind === 'positions' ? ['floatingProfit', 'value', 'qty', 'available', 'price', 'opening'] : props.kind === 'orders' ? ['status', 'price', 'quantity', 'filledQuantity', 'filledPrice', 'fillProgress'] : ['filledPrice', 'filledQuantity', 'filledAmount', 'filledTime']
@@ -17,8 +16,7 @@ const displayedSections = computed(() => {
   }
   if (!props.drawer || props.kind !== 'positions') return sections.value
   const fields = new Map(sections.value.flatMap(section => section.fields).map(field => [field.key, field]))
-  const aliases = { holdingQty: ['qty', 'available'], valueWan: ['value'] }
-  const keys = ['name', 'code', ...recordTableColumns('positions', 'baseline').flatMap(column => aliases[column.key] || [column.key])]
+  const keys = ['name', 'code', 'price', 'floatingProfit', 'dailyRealizedProfit', 'qty', 'available', 'value', 'opening', 'marginOccupied', 'marginRate', 'account', 'market', 'currency', 'direction']
   return [
     { title: '持仓信息', fields: keys.map(key => fields.get(key)).filter(Boolean) },
     ...sections.value.map(section => ({ ...section, title: section.title === '市值与盈亏' ? '其他盈亏' : section.title, fields: section.fields.filter(field => !keys.includes(field.key)) })).filter(section => section.fields.length),

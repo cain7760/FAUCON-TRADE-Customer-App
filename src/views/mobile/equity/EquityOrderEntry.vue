@@ -33,8 +33,8 @@ const isPaused = computed(() => props.fullCapabilities && props.systemRunning ==
 // 视图偏好不随下单子页面或账户切换重置，避免隐藏后的资金意外重新显示。
 const assetsVisible = ref(true), assetsCollapsed = ref(true)
 const accountId = ref(accounts[0].id), symbolCode = ref('000001'), manualSymbol = ref(null)
-const draft = reactive({ execution: 'lowTouch', type: 'limit', price: '', mode: 'quantity', value: '', unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: 'DMA', pov: { hours: 1, minutes: 0, participation: 25, executionTime: ['', ''] }, note: '' })
-const algorithmDraft = reactive({ value: 'DMA', hours: 1, minutes: 0, participation: 25, executionTime: ['', ''] })
+const draft = reactive({ execution: 'lowTouch', type: 'limit', price: '', mode: 'quantity', value: '', unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: 'DMA', pov: { hours: 1, minutes: 0, participation: 20, executionTime: ['', ''] }, note: '' })
+const algorithmDraft = reactive({ value: 'DMA', hours: 1, minutes: 0, participation: 20, executionTime: ['', ''] })
 watch(() => algorithmDraft.hours, value => { if (Number(value) === 6 && Number(algorithmDraft.minutes) > 30) algorithmDraft.minutes = 30 })
 const customDraft = reactive({ name: '', code: '', market: 'A' })
 const instruments = orderInstruments
@@ -157,7 +157,7 @@ function initialize() {
   symbolCode.value = record?.code || instruments[0].code
   manualSymbol.value = null
   draft.limitAmount = undefined
-  Object.assign(draft, { execution: 'lowTouch', type: 'limit', price: symbol.value?.price || '', mode: 'quantity', value: '', unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: defaultOrderAlgorithm(symbol.value?.market), pov: { hours: 1, minutes: 0, participation: 25, executionTime: ['', ''] }, note: '' })
+  Object.assign(draft, { execution: 'lowTouch', type: 'limit', price: symbol.value?.price || '', mode: 'quantity', value: '', unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: defaultOrderAlgorithm(symbol.value?.market), pov: { hours: 1, minutes: 0, participation: 20, executionTime: ['', ''] }, note: '' })
   // PC 持仓点“下单”只继承明确执行类型，来源集合不等同于本次委托类型。
   if (props.fullCapabilities && props.context.action === 'new') {
     draft.execution = (record?.executionType || (record?.orderType === '手工单' ? 'highTouch' : 'lowTouch')) === 'highTouch' ? 'highTouch' : 'lowTouch'

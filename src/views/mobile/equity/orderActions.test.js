@@ -180,9 +180,9 @@ test('invalid or stale amendment confirmations leave records unchanged', () => {
 test('TWAP/VWAP 参数随订单保存，空时间按提交时市场时间与收盘时间解析', () => {
   const now = new Date('2026-12-10T02:00:00Z')
   for (const algorithmCode of ['TWAP', 'VWAP']) {
-    const row = createDemoOrder({ symbol: { code: '000001', name: '平安银行', market: 'SZ', price: 11.78, lotSize: 100 }, type: 'limit', price: 11.78, quantity: 100, side: 'buy', account: 'TZS_T0', execution: 'lowTouch', algorithmCode, pov: { hours: 1, minutes: 0, participation: 25, executionTime: ['', ''] }, inputAmount: null, note: '' }, 51, now)
+    const row = createDemoOrder({ symbol: { code: '000001', name: '平安银行', market: 'SZ', price: 11.78, lotSize: 100 }, type: 'limit', price: 11.78, quantity: 100, side: 'buy', account: 'TZS_T0', execution: 'lowTouch', algorithmCode, pov: { hours: 1, minutes: 0, participation: 20, executionTime: ['', ''] }, inputAmount: null, note: '' }, 51, now)
     assert.equal(row.algorithm, algorithmCode)
     assert.deepEqual(row.algorithmParams.executionTime, ['10:00:00', '15:00:00'])
-    assert.equal(row.algorithmParams.participation, 25)
+    assert.equal(row.algorithmParams.participation, 20)
   }
 })
