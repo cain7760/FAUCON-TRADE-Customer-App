@@ -68,8 +68,9 @@ function readAll() { emit('read-all'); showAppMessage('全部消息已标为已�
                 <li v-for="row in visibleMessages" :key="row.id">
                   <button type="button" class="messages-row" :class="{ 'is-unread': row.unread }" :aria-label="`${row.unread ? '未读，' : ''}${row.title}，${row.time}`" @click="openMessage(row, $event)">
                     <span class="messages-card-heading">
+                      <span v-if="row.unread" class="messages-unread-meta"><span class="messages-unread-badge">未读</span><time class="app-numeric">{{ row.time }}</time></span>
                       <span class="messages-title-row"><b>{{ cardTitle(row) }}</b><span class="app-chevron messages-card-chevron" aria-hidden="true"></span></span>
-                      <span class="messages-card-meta"><time class="app-numeric">{{ row.time }}</time><span class="messages-read-state">{{ row.unread ? '未读' : '已读' }}</span></span>
+                      <span v-if="!row.unread" class="messages-card-meta"><time class="app-numeric">{{ row.time }}</time><span class="messages-read-state">已读</span></span>
                     </span>
                     <span v-if="row.order" class="messages-card-symbol"><b>{{ row.order.name }}</b><span class="app-numeric">{{ row.order.code }}{{ row.order.market ? `.${row.order.market}` : '' }}</span><EquityOrderStatus :status="row.order.status" /></span>
                     <span v-if="row.order" class="messages-preview">{{ row.content }}</span>
@@ -103,12 +104,16 @@ function readAll() { emit('read-all'); showAppMessage('全部消息已标为已�
 .messages-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 16px; overscroll-behavior: contain; scrollbar-color: var(--app-color-frame) transparent; scrollbar-width: thin; }
 .messages-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .messages-row { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 0; padding: 12px; border: 1px solid var(--app-color-border); border-radius: 10px; background: var(--app-color-card); color: inherit; text-align: left; }
-.messages-row.is-unread { border-color: color-mix(in srgb, var(--app-color-accent) 45%, var(--app-color-border)); background: color-mix(in srgb, var(--app-color-accent) 4%, var(--app-color-card)); box-shadow: inset 2px 0 var(--app-color-accent); }
+.messages-row.is-unread { padding: 16px; border-color: transparent; border-radius: 12px; background: color-mix(in srgb, var(--app-color-text) 7%, var(--app-color-card)); box-shadow: none; }
+.messages-unread-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin-bottom: 8px; }
+.messages-unread-badge { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 4px; background: var(--app-color-accent); color: var(--app-color-background); font-size: 11px; font-weight: 600; line-height: 18px; }
+.messages-unread-badge::before { width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; content: ''; }
+.is-unread .messages-card-symbol { margin-top: 12px; }
+.is-unread .messages-preview { color: var(--app-color-text); }
+.is-unread .messages-card-metrics { margin-top: 12px; padding-top: 12px; }
 .messages-card-heading { display: flex; width: 100%; min-width: 0; flex-direction: column; gap: 4px; }
 .messages-card-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
 .messages-read-state { display: inline-flex; align-items: center; gap: 5px; color: var(--app-color-text-secondary); font-size: 11px; line-height: 18px; }
-.is-unread .messages-read-state { color: var(--app-color-accent); font-weight: 600; }
-.is-unread .messages-read-state::before { width: 5px; height: 5px; border-radius: 50%; background: currentColor; content: ''; }
 .messages-title-row { display: flex; width: 100%; align-items: flex-start; gap: 8px; }
 .messages-title-row b { min-width: 0; flex: 0 1 auto; font-size: 15px; font-weight: 700; line-height: 22px; overflow-wrap: anywhere; }
 .messages-card-chevron { --app-chevron-size: 16px; align-self: flex-start; margin-top: 3px; margin-left: auto; transform: rotate(-90deg); }

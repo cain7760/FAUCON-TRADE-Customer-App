@@ -86,11 +86,10 @@
 .ticket-algorithm-summary > span { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px; }
 .ticket-algorithm-summary b { color: var(--app-color-text); font-weight: 400; white-space: nowrap; }
 .ticket-algorithm-row > .van-popover__wrapper { display: block; }
-.ticket-algorithm-select { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--app-color-border); border-radius: 4px; background: var(--app-color-background); color: var(--app-color-text); text-align: left; }
+.ticket-algorithm-row > .ticket-algorithm-select { display: flex; width: 100%; min-height: 42px; align-items: center; gap: 6px; padding: 4px 8px; border: 1px solid var(--app-color-border); border-radius: 4px; background: var(--app-color-background); color: var(--app-color-text); text-align: left; }
 .ticket-algorithm-choice { display: flex; min-width: 0; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px; margin-left: auto; }
 .ticket-algorithm-choice > b { color: var(--app-color-text); font-size: 14px; font-weight: 400; }
 .ticket-pov-tag { box-sizing: border-box; display: inline-flex; min-width: 76px; height: 22px; align-items: center; justify-content: center; padding: 2px 8px; border-radius: 2px; background: #26282e; color: var(--app-color-accent); font-size: 12px; line-height: 18px; white-space: nowrap; }
-.ticket-pov-dialog .van-tabs__wrap { display: block; }
 .ticket-fractions { display: grid; grid-template-rows: 16px 12px; height: 28px; margin-top: 6px; }
 .ticket-fractions .van-slider { align-self: center; --van-slider-bar-height: 4px; --van-slider-active-background: var(--app-color-accent); --van-slider-inactive-background: var(--app-color-frame); --van-slider-button-width: 12px; --van-slider-button-height: 12px; --van-slider-button-background: var(--app-color-surface); }
 .ticket-fractions .van-slider__button { border: 2px solid var(--app-color-accent); box-shadow: none; }
@@ -216,7 +215,7 @@
 .ticket-trade-buttons button > span { font-size: 11px; }
 .ticket-footer > p { margin: 8px 0 0; color: var(--app-color-text-secondary); font-size: 10px; text-align: center; }
 .ticket-footer > .ticket-error { margin: 0 0 8px; color: var(--app-color-rise); font-size: 12px; text-align: left; }
-.ticket-algorithm-tabs { --van-tabs-card-height: 28px; --van-tab-font-size: 14px; --van-tabs-default-color: var(--app-color-accent); --van-tabs-nav-background: var(--app-color-control); }
+.ticket-algorithm-tabs { --van-tabs-card-height: 44px; --van-tab-font-size: 14px; --van-tabs-default-color: var(--app-color-accent); --van-tabs-nav-background: var(--app-color-control); }
 .ticket-algorithm-tabs .van-tabs__nav--card { margin: 0; overflow: visible; border: 1px solid var(--app-color-frame); border-radius: 4px; background: var(--app-color-control); }
 .ticket-algorithm-tabs .van-tab--card { min-width: 0; flex: 1 0 0; border: 0; border-radius: 0; color: var(--app-color-text-secondary); }
 .ticket-algorithm-tabs .van-tab--card:first-child { border-radius: 3px 0 0 3px; }
@@ -305,19 +304,10 @@
 .ticket-close-original dt { color: var(--app-color-text-secondary); font-size: 12px; }
 .ticket-close-original dd { margin: 4px 0 0; color: var(--app-color-text); font-size: 14px; }
 
-/* 算法按钮与 PC 同序，时间配置沿用移动端弹窗。 */
-.equity-order-sheet .ticket-time-caption,.equity-order-sheet .ticket-time-range{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.equity-order-sheet .ticket-time-caption small{color:#969da7;font-size:11px}
-.equity-order-sheet .ticket-time-range{margin-top:16px;padding:8px;border:1px solid #3b4149;border-radius:4px}
-.equity-order-sheet .ticket-time-range .app-select-field{min-width:0;width:45%;border:0;background:transparent;color:#e8eaed;color-scheme:dark;font:inherit}
-.equity-order-sheet .ticket-time-shortcuts{display:flex;gap:5px;margin:16px 0}
-.equity-order-sheet .ticket-time-shortcuts button{flex:1;min-width:0;padding:5px 3px;border:1px solid #3b4149;border-radius:3px;background:#272a30;color:#e8eaed;font-size:11px;white-space:nowrap}
-
-.equity-order-sheet .ticket-algorithm-trigger{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:32px;padding:0 8px;border:0;background:#25282d;color:#e8eaed;font:inherit}
-.equity-order-sheet .ticket-algorithm-tabs .van-tab{height:28px;min-height:28px;font-size:12px}
-
-.equity-algorithm-dialog.is-dma{height:auto;min-height:0}.equity-algorithm-dialog.is-dma .ticket-settings{min-height:0}
-
-.equity-algorithm-dialog .ticket-footer{display:flex;align-items:center;justify-content:center;padding-block:12px}
-
-.equity-order-sheet .ticket-algorithm-trigger{gap:8px}.equity-order-sheet .ticket-algorithm-summary-text{flex:0 0 auto;margin-left:auto;color:var(--app-color-text-secondary);font-family:var(--app-font-family-numeric);font-size:12px;white-space:nowrap}
+/* 十档以更密的行距增加可见档位；五档及价格点击数据保持原样。 */
+.ticket-book.ticket-book--ten-levels { --ticket-book-row-height: 20px; }
+.ticket-book--ten-levels .ticket-compact-book-side { gap: 2px; }
+.ticket-book--ten-levels .ticket-compact-book-depths { gap: 13px; max-height: 360px; }
+.ticket-book--ten-levels .ticket-compact-book-side + .ticket-compact-book-side::before { top: -7px; }
+.ticket-book--ten-levels .ticket-book-level { line-height: 20px; }
+.ticket-algorithm-note { padding: 16px; color: var(--app-color-text-secondary); font-size: 13px; }

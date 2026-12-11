@@ -9,7 +9,7 @@ import EquityFilters from './EquityFilters.vue'
 import EquityDetail from './EquityDetail.vue'
 import EquityAccountSummary from './EquityAccountSummary.vue'
 import EquityAccountTrigger from './EquityAccountTrigger.vue'
-import { orderAccountOverview } from './accountOverview.js'
+import { orderAccountOverview, accountReferenceNav } from './accountOverview.js'
 import EquityOrderEntry from './EquityOrderEntry.vue'
 import EquityOrderOperation from './EquityOrderOperation.vue'
 import EquityFocusRecords from './EquityFocusRecords.vue'
@@ -64,7 +64,11 @@ function openMessageOrder(id, event) {
 defineExpose({ readHistorySource, readMessageSource: () => demoOrders.value, openMessageOrder, tradingTimeMode, setTradingTimeMode })
 const positionRows = computed(() => demoPositionRows(demoOrders.value, usesPcRules.value ? focusPositions : demoRecords.positions))
 const orderCash = computed(() => Object.fromEntries(accounts.map(account => [account.id, demoAvailableCash(demoOrders.value, account.id)])))
-const portfolioOverview = computed(() => orderAccountOverview(selectedAccounts.value, positionRows.value, orderCash.value))
+const portfolioOverview = computed(() => {
+  const overview = orderAccountOverview(selectedAccounts.value, positionRows.value, orderCash.value)
+  const balances = Object.fromEntries(accounts.map(account => [account.id, account.cash]))
+  return { ...overview, referenceNav: accountReferenceNav(selectedAccounts.value, overview.floatingProfit, balances) }
+})
 const operationVisible = ref(false), operationContext = ref(null), operationResult = ref(''), operationError = ref('')
 const selectedRecord = ref(null)
 watch(() => !selectedRecord.value, value => emit('home-change', value), { immediate: true, flush: 'sync' })

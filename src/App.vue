@@ -11,9 +11,10 @@ const pageName = location.pathname.split('/').pop()
 const previewParams = new URLSearchParams(location.search)
 const orderLayout = previewParams.get('orderLayout') === 'stacked' ? 'stacked' : 'split'
 const MobileAccountAccess = defineAsyncComponent(() => import('./views/mobile/MobileAccountAccess.vue'))
-const isLogin = previewParams.get('view') === 'login'
 const isOrderReview = previewParams.get('orderReview') === '1'
 const isAppReview = previewParams.get('appReview') === '1'
+// 发布入口默认进入登录页；本地与显式评审入口保留现有预览方式。
+const isLogin = previewParams.get('view') === 'login' || (import.meta.env.PROD && !previewParams.get('view') && !isOrderReview && !isAppReview)
 const appDesign = ['baseline', 'focus', 'c'].includes(previewParams.get('appDesign')) ? previewParams.get('appDesign') : 'baseline'
 const initialException = pageName && pageName !== 'index.html' ? 'not-found' : normalizeException(new URLSearchParams(location.search).get('exception'))
 const raisedException = ref(null)

@@ -64,8 +64,10 @@ export const confirmationFilterFields = [
   { key: 'operator', label: '操作用户', width: 156 },
   { key: 'tradeCurrency', label: '交易货币', width: 156, options: ['CNY', 'HKD', 'USD'] },
 ]
-export function defaultConfirmationFilters(today = historyToday()) {
-  return { ...Object.fromEntries(confirmationFilterFields.map(field => [field.key, field.type === 'date' ? [shiftHistoryDate(today, -6), today] : ''])), status: [] }
+export function defaultConfirmationFilters(today = historyToday(), records = createConfirmationRecords()) {
+  // 默认窗口以最近有效事件日期为终点；手动查询不改写日期范围。
+  const end = records.reduce((latest, row) => row.eventDate && row.eventDate <= today && row.eventDate > latest ? row.eventDate : latest, '') || today
+  return { ...Object.fromEntries(confirmationFilterFields.map(field => [field.key, field.type === 'date' ? [shiftHistoryDate(end, -6), end] : ''])), status: [] }
 }
 export const cloneConfirmationFilters = value => ({ ...value, range: [...(value.range || [])], status: [...value.status] })
 export function validateConfirmationRange(range, today = historyToday()) {

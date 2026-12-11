@@ -5,7 +5,7 @@ import falconArtwork from '../../../assets/login/logo-city-composite-dim.png'
 <template>
   <div class="mobile-login-falcon" aria-hidden="true">
             <div class="login-brand-scene" aria-hidden="true">
-              <img class="login-brand-art" :src="falconArtwork" alt="" width="1122" height="1402" fetchpriority="high" />
+              <img class="login-brand-art login-brand-base" :src="falconArtwork" alt="" width="1122" height="1402" fetchpriority="high" />
               <div class="login-falcon">
                 <div class="login-falcon-motion">
                   <img class="login-brand-art" :src="falconArtwork" alt="" width="1122" height="1402" />
@@ -15,6 +15,7 @@ import falconArtwork from '../../../assets/login/logo-city-composite-dim.png'
                   <div class="login-falcon-eye"></div>
                 </div>
               </div>
+              <div class="login-brand-city"><img class="login-brand-art" :src="falconArtwork" alt="" width="1122" height="1402" /></div>
               <div class="login-brand-stars"></div>
               <div class="login-brand-water">
                 <img class="login-brand-art" :src="falconArtwork" alt="" width="1122" height="1402" />
@@ -25,9 +26,12 @@ import falconArtwork from '../../../assets/login/logo-city-composite-dim.png'
 
 <style scoped>
 /* The complete PC scene stays intact; only its width adapts to the mobile form. */
-.mobile-login-falcon { width: calc(100% + 56px); margin: 0 -28px 24px; pointer-events: none; }
-.login-brand-scene { position: relative; isolation: isolate; }
+.mobile-login-falcon { width: calc(100% + 56px); margin: 0 -28px 0; pointer-events: none; }
+.login-brand-scene { position: relative; isolation: isolate; transform: translateY(-48px); }
 .login-brand-art { display: block; width: 100%; height: auto; filter: contrast(.88) brightness(1.06); }
+/* 城市与游隼分层定位，避免调整建筑时带动登录面板。 */
+.login-brand-base { mask-image: linear-gradient(#000 70.6%, transparent 71.8%); }
+.login-brand-city { position: absolute; inset: 0; translate: 0 -24px; mix-blend-mode: lighten; mask-image: linear-gradient(transparent 70.6%, #000 71.8%); }
 .login-brand-stars {
   position: absolute;
   inset: 0;
@@ -48,6 +52,7 @@ import falconArtwork from '../../../assets/login/logo-city-composite-dim.png'
   /* The mirrored image and its clip share the source image's waterline. */
   --waterline: 87.8%;
   position: absolute;
+  translate: 0 -24px;
   inset: var(--waterline) 0 0;
   overflow: hidden;
   mix-blend-mode: screen;
@@ -70,7 +75,7 @@ import falconArtwork from '../../../assets/login/logo-city-composite-dim.png'
     linear-gradient(rgb(193 159 101 / 9%), rgb(105 134 170 / 7%) 54%, transparent);
 }
 .login-falcon {
-  --falcon-offset: -36px;
+  --falcon-offset: -2px;
   position: absolute;
   inset: 0;
   pointer-events: none;

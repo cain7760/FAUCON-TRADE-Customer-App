@@ -75,7 +75,7 @@ function handleKeyboard(event) {
       <div class="focus-columns-heading"><span>已选 {{ draft.length }} 项</span><button type="button" @click="prepareColumns(focusDefaultColumnKeys(kind))">恢复默认</button></div>
       <div class="focus-columns-scroll">
         <div v-for="(key, index) in draftOrder" :key="key" class="focus-column-row">
-          <label><input v-model="draft" type="checkbox" :value="key"><span>{{ labels[key] }}</span></label>
+          <van-checkbox :model-value="draft.includes(key)" shape="square" :icon-size="18" @update:model-value="checked => draft = checked ? [...draft, key] : draft.filter(value => value !== key)">{{ labels[key] }}</van-checkbox>
           <button type="button" :disabled="index === 0" :aria-label="`上移${labels[key]}`" @click="moveColumn(index, -1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 14 6-6 6 6"/></svg></button>
           <button type="button" :disabled="index === draftOrder.length - 1" :aria-label="`下移${labels[key]}`" @click="moveColumn(index, 1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 10 6 6 6-6"/></svg></button>
         </div>
@@ -102,8 +102,7 @@ function handleKeyboard(event) {
 .focus-columns-heading button { min-height: 44px; padding: 0; border: 0; background: none; color: var(--app-color-accent); font: inherit; }
 .focus-columns-scroll { min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; padding: 0 20px; }
 .focus-column-row { display: flex; min-height: 52px; align-items: center; gap: 4px; border-bottom: 1px solid var(--app-color-border); }
-.focus-column-row label { display: flex; min-width: 0; min-height: 52px; flex: 1; align-items: center; gap: 12px; font-size: 14px; line-height: 20px; cursor: pointer; }
-.focus-column-row input { width: 18px; height: 18px; flex-shrink: 0; margin: 0; accent-color: var(--app-color-accent); }
+.focus-column-row .van-checkbox { display: flex; min-width: 0; min-height: 52px; flex: 1; align-items: center; gap: 12px; font-size: 14px; line-height: 20px; cursor: pointer; }
 .focus-column-row button { display: grid; width: 44px; height: 44px; flex-shrink: 0; place-items: center; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--app-color-text-secondary); }
 .focus-column-row button:disabled { opacity: .3; }
 .focus-column-row svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }

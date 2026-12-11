@@ -6,7 +6,7 @@ import { sortTableRecords } from './tableSorting.js'
 import { demoRecords } from './fixtures.js'
 
 test('新版持仓列覆盖 PC 可配置字段，独立期初/持仓/可用/市值且旧基线不变', () => {
-  assert.deepEqual(focusTableColumns('positions').map(column => column.key), ['code', 'name', 'price', 'opening', 'holdingQty', 'available', 'valueWan', 'marginOccupied', 'marginRate', 'floatingProfit', 'account', 'market', 'currency', 'direction', 'orderRemark', 'traderRemark'])
+  assert.deepEqual(focusTableColumns('positions').map(column => column.key), ['code', 'name', 'price', 'opening', 'holdingQty', 'available', 'valueWan', 'marginOccupied', 'marginRate', 'floatingProfit', 'dailyRealizedProfit', 'account', 'market', 'currency', 'direction', 'orderRemark', 'traderRemark'])
   assert.ok(recordTableColumns('positions').every(column => !['code', 'opening', 'available'].includes(column.key)))
   assert.equal(focusTableColumns('positions').find(column => column.key === 'valueWan').second, undefined)
   assert.ok(focusDefaultColumnKeys('positions').every(key => !['orderRemark', 'traderRemark'].includes(key)))
@@ -35,12 +35,13 @@ test('新版订单所有排序方向均异常置顶并保留组内稳定排序',
 })
 
 test('CSV 列数和完整字段与 PC 导出一致，数量金额分列，不受表格列选择影响', () => {
-  for (const [kind, count] of [['positions', 19], ['orders', 26], ['trades', 16]]) {
+  for (const [kind, count] of [['positions', 20], ['orders', 26], ['trades', 16]]) {
     const data = focusExportData(kind, demoRecords[kind].slice(0, 2))
     assert.equal(data.header.length, count)
     assert.equal(data.records.length, 2)
     assert.ok(data.records.every(row => row.length === count))
     assert.ok(data.header.includes('币种'))
+    if (kind === 'positions') assert.equal(data.header[data.header.indexOf('浮动盈亏') + 1], '当日实现盈亏')
   }
   for (const label of ['执行算法', '下单备注', '订单动态']) {
     assert.ok(!focusExportData('trades', demoRecords.trades).header.includes(label))

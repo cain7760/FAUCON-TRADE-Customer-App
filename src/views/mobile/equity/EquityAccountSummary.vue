@@ -5,11 +5,16 @@ import { formatNumber, pnlClass, signedMoney } from './model.js'
 const props = defineProps({ summary: { type: Object, required: true }, visible: Boolean, collapsed: Boolean, compact: Boolean })
 const emit = defineEmits(['update:visible', 'update:collapsed'])
 const detailsId = useId()
-const metrics = computed(() => [
-  { key: 'available', label: '大账户实时可用' },
-  { key: 'marketValue', label: '持仓市值' },
-  { key: 'floatingProfit', label: '浮动盈亏', tone: pnlClass(props.summary.floatingProfit) },
-])
+const metrics = computed(() => {
+  const realized = { key: 'dailyRealizedProfit', label: '日内实现盈亏(总)', signed: true, tone: pnlClass(props.summary.dailyRealizedProfit) }
+  const floating = { key: 'floatingProfit', label: '浮动盈亏', signed: true, tone: pnlClass(props.summary.floatingProfit) }
+  return [
+    { key: 'available', label: '大账户实时可用' },
+    ...('referenceNav' in props.summary ? [{ key: 'referenceNav', label: '参考NAV', hint: '此字段仅供参考，参考NAV = 账户资金余额 + 当前持仓浮动盈亏' }] : []),
+    { key: 'marketValue', label: '持仓市值' },
+    ...(props.compact ? [floating, realized] : [realized, floating]),
+  ]
+})
 </script>
 
 <template>
@@ -24,9 +29,9 @@ const metrics = computed(() => [
       </button>
     </div>
     <dl v-show="!collapsed" :id="detailsId">
-      <div v-for="metric in metrics" :key="metric.key">
-        <dt>{{ metric.label }}</dt>
-        <dd><span :class="visible ? metric.tone : undefined">{{ visible ? (metric.key === 'floatingProfit' ? signedMoney(summary[metric.key]) : formatNumber(summary[metric.key], 2)) : '••••••••' }}</span><small v-if="!compact || metric.key === 'available'">CNY</small></dd>
+      <div v-for="metric in metrics" :key="metric.key" :class="{ 'ticket-summary-realized': metric.key === 'dailyRealizedProfit', 'ticket-summary-nav': metric.key === 'referenceNav' }">
+        <dt><span>{{ metric.label }}</span><van-popover v-if="metric.hint" theme="dark" placement="bottom" teleport="body"><p class="ticket-summary-hint-content">{{ metric.hint }}</p><template #reference><button type="button" class="ticket-summary-hint" :aria-label="`${metric.label}说明`">ⓘ</button></template></van-popover></dt>
+        <dd><span :class="visible ? metric.tone : undefined">{{ visible ? (metric.signed ? signedMoney(summary[metric.key]) : formatNumber(summary[metric.key], 2)) : '••••••••' }}</span><small>CNY</small></dd>
       </div>
     </dl>
   </section>
@@ -48,20 +53,24 @@ dd { min-width: 0; max-width: 100%; margin: 0 0 0 auto; font-family: var(--app-f
 /* 概要金额使用随项目提供的 Roboto 700 字重。 */
 dd > span { font-weight: 700; }
 dd small { margin-left: 6px; color: var(--app-color-text-secondary); font-size: 12px; white-space: nowrap; }
-/* 首页主金额独占一行，其余指标并排；下单面板的纵向概要保持原样。 */
+/* 首页主金额独占一行；下方四项各自采用标签在上、金额在下的双列分组。 */
 .ticket-account-summary--compact { --ticket-summary-number-size: clamp(14px, 4.2cqw, 17px); container-type: inline-size; flex-shrink: 0; margin: 14px 12px 0; padding: 12px; border: 0; border-radius: 8px; background: linear-gradient(120deg, #27292c, #222427 52%, #1b1c1e); }
-.ticket-account-summary--compact dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 20px; }
-.ticket-account-summary--compact dl > div { min-height: 0; flex-direction: column; align-items: flex-start; gap: 3px; }
-.ticket-account-summary--compact dl > div:first-child { grid-column: 1 / -1; transform: translateY(4px); }
-.ticket-account-summary--compact dt { font-size: 11px; line-height: 18px; }
-.ticket-account-summary--compact dd { display: flex; align-items: baseline; gap: 3px; margin: 0; font-size: var(--ticket-summary-number-size); text-align: left; }
+.ticket-account-summary--compact dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+.ticket-account-summary--compact dl > div { min-height: 0; flex-direction: column; align-items: flex-start; gap: 2px; }
+.ticket-account-summary--compact dl > div:first-child { grid-column: 1 / -1; padding-bottom: 10px; border-bottom: 1px solid var(--app-color-border); }
+.ticket-account-summary--compact dt { font-size: 12px; line-height: 18px; }
+.ticket-account-summary--compact dd { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px; margin: 0; font-size: var(--ticket-summary-number-size); text-align: left; }
 .ticket-account-summary--compact dl > div:first-child dd { font-size: calc(var(--ticket-summary-number-size) * 2); line-height: 1.2; }
 .ticket-account-summary--compact dd > span { min-width: 0; font-weight: 400; white-space: nowrap; }
+.ticket-account-summary--compact dl > div:not(:first-child) dd > span { font-size: calc(var(--ticket-summary-number-size) + 2px); }
 .ticket-account-summary--compact dl > div:first-child dd > span { font-weight: 700; }
-.ticket-account-summary--compact dl > div:not(:first-child) { flex-direction: row; flex-wrap: nowrap; align-items: baseline; gap: 6px; }
-.ticket-account-summary--compact dl > div:not(:first-child) dt { flex-shrink: 1; }
-.ticket-account-summary--compact dl > div:not(:first-child) dd { flex-shrink: 0; margin-left: auto; }
-.ticket-account-summary--compact dd small { align-self: flex-end; transform: translateY(-8px); margin: 0 0 0 5px; padding: 1px 5px; border-radius: 3px; background: color-mix(in srgb, var(--app-color-control) 75%, var(--app-color-text-secondary)); font-size: 10px; line-height: 14px; }
+.ticket-account-summary--compact dd small { margin: 0 0 0 3px; padding: 0; background: none; font-size: 10px; line-height: 14px; }
+.ticket-account-summary--compact dl > div:first-child dd small { align-self: center; padding: 1px 5px; border-radius: 3px; background: color-mix(in srgb, var(--app-color-control) 75%, var(--app-color-text-secondary)); }
+
+dt { display: inline-flex; align-items: center; gap: 2px; }
+.ticket-summary-hint { min-width: 24px; min-height: 24px; margin: -3px 0; padding: 0; border: 0; background: transparent; color: var(--app-color-text-secondary); font: inherit; }
+.ticket-summary-hint-content { max-width: min(240px, calc(100vw - 48px)); margin: 0; padding: 10px 12px; font-size: 12px; line-height: 1.5; }
+.ticket-summary-hint:focus-visible { outline: 2px solid var(--app-color-accent); outline-offset: -2px; }
 /* 窄屏保留完整金额，主金额仍为其余金额字号的两倍。 */
 @container (max-width: 340px) {
   .ticket-account-summary--compact dl { column-gap: 12px; }

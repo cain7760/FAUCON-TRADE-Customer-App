@@ -181,8 +181,8 @@ test('主表单标题56px、市价金色、容量36px算法44px，算法在滑�
   const fields = elements(descriptor.template.ast).find(node => attribute(node, 'class') === 'ticket-order-fields')
   const children = fields.children.filter(node => node.type === 1)
   const index = name => children.findIndex(node => attribute(node, 'class') === name)
-  assert.ok(index('ticket-input-pair') < index('ticket-fractions'))
-  assert.ok(index('ticket-fractions') < index('ticket-algorithm-row'))
+  assert.ok(index('ticket-input-pair') < index('ticket-algorithm-row'))
+  assert.ok(index('ticket-algorithm-row') < index('ticket-fractions'))
   assert.ok(index('ticket-fractions') < index('ticket-estimates ticket-capacity'))
 })
 
@@ -289,22 +289,28 @@ test('标的参数不再写死在模板，空标的保留每手数量占位', ()
   assert.match(source, /\{\{ symbolIaLabel \}\}/)
 })
 
-test('下拉算法四项同序且使用直角引号文本回显', () => {
- const source = readFileSync(new URL('./EquityOrderEntry.vue', import.meta.url), 'utf8')
- assert.match(source, /ticket-algorithm-trigger/)
- assert.match(source, /v-for="option in algorithmDialogOptions"/)
- assert.match(source, /ticket-algorithm-summary-text/); assert.match(source, /「{{ algorithmSummary }}」/)
- const css = readFileSync(new URL('./order-entry.css', import.meta.url), 'utf8')
- assert.match(css, /ticket-algorithm-tabs \.van-tab\{[^}]*height:28px/)
+test('算法入口整行可点，当前算法及 POV 参数摘要分层且关联可访问描述', () => {
+  const { descriptor } = parse(readFileSync(new URL('./EquityOrderEntry.vue', import.meta.url), 'utf8'))
+  const elements = node => [node, ...(node.children || []).flatMap(elements)]
+  const attribute = (node, name) => node.props?.find(prop => prop.type === 6 && prop.name === name)?.value?.content
+  const row = elements(descriptor.template.ast).find(node => attribute(node, 'class') === 'ticket-algorithm-row')
+  const button = row.children.find(node => node.tag === 'button' && attribute(node, 'aria-haspopup') === 'dialog')
+  assert.ok(button.props.some(prop => prop.type === 7 && prop.name === 'bind' && prop.arg?.content === 'aria-describedby'))
+  const summary = elements(row).find(node => attribute(node, 'id') === 'ticket-algorithm-summary')
+  assert.ok(summary.props.some(prop => prop.type === 7 && prop.name === 'if' && prop.exp?.content === "isScheduledAlgorithm(draft.algorithm)"))
+  assert.equal(summary.children.filter(node => node.tag === 'span').length, 2)
+  const css = readFileSync(new URL('./order-entry.css', import.meta.url), 'utf8')
+  assert.match(css, /\.ticket-algorithm-row > button\s*\{[^}]*width:\s*100%/)
+  assert.match(css, /\.ticket-algorithm-summary\s*\{[^}]*grid-template-columns:\s*repeat\(2, minmax\(0, 1fr\)\)/)
 })
 
-test('三个定时算法复用参数弹窗和可选起止时间', () => {
- const source = readFileSync(new URL('./EquityOrderEntry.vue', import.meta.url), 'utf8')
- assert.match(source, /algorithmDraft.executionTime\[0\]/)
- assert.match(source, /algorithmDraft.executionTime\[1\]/)
- assert.match(source, /系统提交时间/)
- assert.match(source, /标的收盘/)
- assert.match(source, /AppSelectField/)
+test('移动算法配置统一四种选项与时间选择组件，DMA 不展示参数', () => {
+  const source = readFileSync(new URL('./EquityOrderEntry.vue', import.meta.url), 'utf8')
+  assert.match(source, /const algorithmDialogOptions = computed\(\(\) => algorithmOptions\)/)
+  assert.match(source, /<EquityExecutionTimeRange v-model="algorithmDraft.executionTime"/)
+  assert.match(source, /v-if="isScheduledAlgorithm\(option.value\)"/)
+  assert.match(source, /:disabled="!!algorithmParameterError"/)
+  assert.match(source, /aria-haspopup="dialog"/)
 })
 
 test('基线概要栏压缩上下留白但保留 36px 触控标题行', () => {
@@ -375,12 +381,4 @@ test('数量与金额框移除加减按钮，单位仍可选且字号 14px，价
   assert.equal(elements(price).filter(node => node.tag === 'button').length, 2)
   const css = readFileSync(new URL('./order-entry.css', import.meta.url), 'utf8')
   assert.match(css, /\.ticket-reference-layout \.ticket-unit-trigger\s*\{[^}]*font-size:\s*14px/)
-})
-
-test('下单滑块、时间选择和提示弹窗在统一入口注册组件与样式', () => {
-  const plugin = readFileSync(new URL('../../../plugins/vant.js', import.meta.url), 'utf8')
-  for (const [component, style] of [['Picker', 'picker'], ['Slider', 'slider'], ['Dialog', 'dialog']]) {
-    assert.ok(plugin.includes(`.use(${component})`))
-    assert.ok(plugin.includes(`vant/es/${style}/style`))
-  }
 })

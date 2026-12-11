@@ -73,10 +73,16 @@ test('金额预估按分计算，不受浮点截断误差影响', () => {
   const fractional = { ...draft, value: 1.00001, unit: 'wan' }
   assert.match(orderError(fractional, symbol, estimate(fractional), 'buy'), /整数/)
 })
-test('重复点击价格或数量模式不丢输入，真正切换才重置', () => {
-  const d = { ...draft }
+test('市价和限价往返保留数量，切换数量录入模式仍清空', () => {
+  const d = { ...draft, price: 13 }
   changeOrderType(d, 'limit'); changeOrderMode(d, 'quantity')
   assert.equal(d.value, 900)
+  changeOrderType(d, 'market', symbol)
+  assert.equal(d.value, 900)
+  assert.equal(estimate(d).buyAmount, 10602)
+  changeOrderType(d, 'limit', symbol)
+  assert.equal(d.value, 900)
+  assert.equal(estimate(d).buyAmount, 11700)
   changeOrderMode(d, 'amount'); assert.equal(d.value, '')
   d.value = 10000; changeOrderType(d, 'market')
   assert.equal(d.mode, 'quantity'); assert.equal(d.value, '')
@@ -90,11 +96,11 @@ test('盘口与 Customer 确定性档位一致；无行情不虚构深度', () =
   assert.deepEqual(orderBookLevels(null), [])
   assert.deepEqual(orderBookLevels({ code: 'custom', isManual: true }), [])
 })
-test('盘口限价回填保留限价数量；市价切限价时重置', () => {
+test('盘口限价回填保留已输入的数量', () => {
   const d = { ...draft }
   applyBookPrice(d, 11.79); assert.equal(d.price, 11.79); assert.equal(d.value, 900)
   d.type = 'market'; applyBookPrice(d, 11.8)
-  assert.equal(d.type, 'limit'); assert.equal(d.value, '')
+  assert.equal(d.type, 'limit'); assert.equal(d.value, 900)
   applyBookPrice(d, NaN); assert.equal(d.price, 11.8)
 })
 test('任意整数百分比独立按买卖容量取整手', () => {

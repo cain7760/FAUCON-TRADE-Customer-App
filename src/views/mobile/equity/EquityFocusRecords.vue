@@ -2,14 +2,16 @@
 import { computed, ref, watch } from 'vue'
 import { accountLabel, formatNumber, listTabs, orderPrice, orderQuantity, pnlClass, price, sideLabel, signedMoney } from './model.js'
 import { focusTableColumns, sortFocusRecords } from './focusTableColumns.js'
+import { canSortTableColumn } from './tableSorting.js'
 import EquityOrderStatus from './EquityOrderStatus.vue'
+import AppSelectField from '../../../components/ui/AppSelectField.vue'
 
 const props = defineProps({ kind: { type: String, required: true }, records: { type: Array, required: true } })
 const emit = defineEmits(['open', 'order-change'])
 const sortKey = ref('')
 const sortDirection = ref('ascending')
 const list = computed(() => listTabs.find(item => item.key === props.kind))
-const sortColumns = computed(() => focusTableColumns(props.kind))
+const sortColumns = computed(() => focusTableColumns(props.kind).filter(column => canSortTableColumn(column.key)))
 const sortedRecords = computed(() => sortFocusRecords(props.records, props.kind, sortColumns.value.find(column => column.key === sortKey.value), sortDirection.value))
 watch(sortedRecords, rows => emit('order-change', rows.map(row => row.id)), { immediate: true, flush: 'sync' })
 watch(() => props.kind, () => { sortKey.value = ''; sortDirection.value = 'ascending' })
@@ -23,10 +25,7 @@ const statusClass = row => ({ 'is-alert': ['异常', '拒单'].includes(row.stat
     <div class="focus-list-tools">
       <slot name="controls"><span class="focus-list-count"><b class="app-numeric">{{ records.length }}</b> 条记录</span></slot>
       <div class="focus-sort-controls">
-        <select v-model="sortKey" :aria-label="`${list.label}排序字段`">
-          <option value="">默认排序</option>
-          <option v-for="column in sortColumns" :key="column.key" :value="column.key">{{ column.title }}</option>
-        </select>
+        <AppSelectField v-model="sortKey" :label="`${list.label}排序字段`" :options="[{ text: '默认排序', value: '' }, ...sortColumns.map(column => ({ text: column.title, value: column.key }))]" />
         <button type="button" :disabled="!sortKey" :aria-label="sortDirection === 'ascending' ? '升序，点击改为降序' : '降序，点击改为升序'" @click="sortDirection = sortDirection === 'ascending' ? 'descending' : 'ascending'">
           <svg viewBox="0 0 24 24" aria-hidden="true" :class="{ 'is-descending': sortDirection === 'descending' }"><path d="M8 19V5m-4 4 4-4 4 4M15 7h5M15 12h4M15 17h2"/></svg>
         </button>
@@ -81,9 +80,8 @@ const statusClass = row => ({ 'is-alert': ['异常', '拒单'].includes(row.stat
 .focus-list-count { white-space: nowrap; }
 .focus-list-count b { color: var(--app-color-text); font-size: 14px; font-weight: 400; }
 .focus-sort-controls { display: flex; min-width: 0; align-items: center; }
-.focus-sort-controls select { width: auto; max-width: 120px; min-width: 0; height: 44px; padding: 0 28px 0 8px; border: 0; border-radius: 4px; background-color: transparent; background-position: right 4px center; color: var(--app-color-text-secondary); font: inherit; text-align: right; }
-.focus-sort-controls option { background: var(--app-color-surface); color: var(--app-color-text); }
-.focus-sort-controls button { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--app-color-accent); }
+.focus-sort-controls .app-select-field { width: auto; max-width: 120px; min-width: 0; height: 44px; padding: 0 28px 0 8px; border: 0; border-radius: 4px; background-color: transparent; background-position: right 4px center; color: var(--app-color-text-secondary); font: inherit; text-align: right; }
+.focus-sort-controls > button:not(.app-select-field) { display: grid; width: 44px; height: 44px; place-items: center; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--app-color-accent); }
 .focus-sort-controls button:disabled { opacity: .4; cursor: not-allowed; }
 .focus-sort-controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 .focus-sort-controls .is-descending { transform: scaleY(-1); }

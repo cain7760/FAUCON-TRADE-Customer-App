@@ -4,11 +4,16 @@ import { cloneConfirmationFilters, createConfirmationRecords, defaultConfirmatio
 
 export function useConfirmationRecords({ now = () => new Date() } = {}) {
   const today = ref(historyToday(now())), records = createConfirmationRecords()
-  const draft = ref(defaultConfirmationFilters(today.value)), applied = ref(cloneConfirmationFilters(draft.value))
+  const draft = ref(defaultConfirmationFilters(today.value, records)), applied = ref(cloneConfirmationFilters(draft.value))
   const refreshKey = ref(0)
   const page = ref(1), pageSize = ref(20), sort = ref({}), error = ref(''), selected = ref([])
   const rows = computed(() => sortConfirmations(filterConfirmations(records, applied.value, today.value), sort.value))
   const groups = computed(() => groupConfirmations(rows.value))
+  // 查询决定命中的文档，文档详情始终保留完整事件。
+  const documents = computed(() => {
+    const matched = new Set(groups.value.map(group => group.documentNo))
+    return groupConfirmations(sortConfirmations(records, sort.value)).filter(group => matched.has(group.documentNo))
+  })
   const pages = computed(() => Math.max(1, Math.ceil(groups.value.length / pageSize.value)))
   const pageGroups = computed(() => groups.value.slice((page.value - 1) * pageSize.value, page.value * pageSize.value))
   const allSelected = computed(() => pageGroups.value.length > 0 && pageGroups.value.every(group => selected.value.includes(group.documentNo)))
@@ -21,7 +26,7 @@ export function useConfirmationRecords({ now = () => new Date() } = {}) {
     applied.value = cloneConfirmationFilters(draft.value); page.value = 1; selected.value = []; refreshKey.value++
     return true
   }
-  function reset() { draft.value = defaultConfirmationFilters(historyToday(now())); sort.value = {}; return query() }
+  function reset() { draft.value = defaultConfirmationFilters(historyToday(now()), records); sort.value = {}; return query() }
   function sortBy(key, direction) { sort.value = { key, direction }; page.value = 1 }
   function toggleSelection(documentNo) {
     if (!groups.value.some(group => group.documentNo === documentNo)) return
@@ -31,5 +36,5 @@ export function useConfirmationRecords({ now = () => new Date() } = {}) {
     const ids = pageGroups.value.map(group => group.documentNo)
     selected.value = checked ? [...new Set([...selected.value, ...ids])] : selected.value.filter(id => !ids.includes(id))
   }
-  return { today, draft, applied, refreshKey, page, pageSize, pages, sort, error, rows, groups, pageGroups, query, reset, sortBy, selected, allSelected, partiallySelected, toggleSelection, selectPage }
+  return { today, draft, applied, refreshKey, page, pageSize, pages, sort, error, rows, groups, documents, pageGroups, query, reset, sortBy, selected, allSelected, partiallySelected, toggleSelection, selectPage }
 }

@@ -46,10 +46,10 @@ test('紧凑盘口分隔线上下各留 11px，基线档位切换占满盘口且
   assert.match(css, /\.ticket-trading-stack--baseline \.ticket-book > header > \.ticket-segment\s*\{[^}]*width:\s*100%/)
 })
 
-test('盘口每档高度统一 24px，触屏分支不再放大行高', () => {
+test('五档 24px、十档 20px，触屏分支不再放大行高', () => {
   const css = readFileSync(new URL('./order-entry.css', import.meta.url), 'utf8')
   assert.match(css, /--ticket-book-row-height:\s*24px/)
-  assert.doesNotMatch(css, /--ticket-book-row-height:\s*(?!24px)[0-9]+px/)
+  assert.match(css, /\.ticket-book\.ticket-book--ten-levels\s*\{[^}]*--ticket-book-row-height:\s*20px/)
   assert.doesNotMatch(css, /\.ticket-book \.ticket-book-level\s*\{[^}]*min-height:\s*44px/)
 })
 

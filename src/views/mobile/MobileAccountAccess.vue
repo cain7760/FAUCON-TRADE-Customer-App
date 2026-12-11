@@ -56,7 +56,7 @@ async function submitLogin() {
   try {
     await enterDemoSession({ username: username.value, password: password.value, rememberPassword: rememberPassword.value })
     const workspace = new URL(window.location.href)
-    workspace.searchParams.delete('view')
+    workspace.searchParams.set('view', 'app')
     window.location.replace(workspace.href)
   } catch {
     loginError.value = '暂时无法登录，请重试。'
@@ -68,39 +68,41 @@ async function submitLogin() {
 <template>
   <section class="mobile-account-access" :class="{ 'mobile-account-access--login': !recovery && !changePassword }" aria-labelledby="mobile-account-title">
     <MobileLoginFalcon v-if="!recovery && !changePassword" />
-    <header class="mobile-account-heading">
-      <h1 id="mobile-account-title" ref="title" tabindex="-1">{{ changePassword ? '修改密码' : recovery ? '忘记密码' : '欢迎登录' }}</h1>
-      <p v-if="!recovery && !changePassword">登录猎盈交易端，继续把握每一个交易机会。</p>
-    </header>
+    <div :class="{ 'mobile-login-panel': !recovery && !changePassword }">
+      <header class="mobile-account-heading">
+        <h1 id="mobile-account-title" ref="title" tabindex="-1">{{ changePassword ? '修改密码' : recovery ? '忘记密码' : '欢迎登录' }}</h1>
+        <p v-if="!recovery && !changePassword">登录猎盈交易端，继续把握每一个交易机会。</p>
+      </header>
 
-    <template v-if="changePassword || recovery">
-      <PasswordChangeForm ref="passwordForm" class="mobile-password-form" :recovery="recovery" :email="demoEmail" @success="finishPasswordUpdate" />
-      <van-button class="mobile-account-confirm" type="primary" block @click="passwordForm?.submit()">{{ changePassword ? '确认修改' : '确认重置' }}</van-button>
-      <button class="mobile-account-back" type="button" @click="changePassword ? $emit('close') : switchRecovery(false)">{{ changePassword ? '返回设置' : '返回登录' }}</button>
-    </template>
+      <template v-if="changePassword || recovery">
+        <PasswordChangeForm ref="passwordForm" class="mobile-password-form" :recovery="recovery" :email="demoEmail" @success="finishPasswordUpdate" />
+        <van-button class="mobile-account-confirm" type="primary" block @click="passwordForm?.submit()">{{ changePassword ? '确认修改' : '确认重置' }}</van-button>
+        <button class="mobile-account-back" type="button" @click="changePassword ? $emit('close') : switchRecovery(false)">{{ changePassword ? '返回设置' : '返回登录' }}</button>
+      </template>
 
-    <form v-else class="mobile-login-form" novalidate @submit.prevent="submitLogin">
-      <div class="mobile-login-field">
-        <label class="app-form-label" for="mobile-login-username">用户名</label>
-        <input id="mobile-login-username" v-model="username" name="username" :aria-invalid="usernameInvalid" :aria-describedby="usernameInvalid ? 'mobile-login-username-error' : undefined" autocomplete="username" spellcheck="false" autocapitalize="none" maxlength="128" placeholder="请输入用户名" @input="usernameInvalid = false; password = ''; passwordInvalid = false" />
-        <p v-if="usernameInvalid" id="mobile-login-username-error" class="mobile-login-error" role="alert">请输入用户名</p>
-      </div>
-      <div class="mobile-login-field">
-        <label class="app-form-label" for="mobile-login-password">密码</label>
-        <div class="mobile-login-password">
-          <input id="mobile-login-password" v-model="password" name="password" :type="passwordVisible ? 'text' : 'password'" :aria-invalid="passwordInvalid" :aria-describedby="passwordInvalid ? 'mobile-login-password-error' : undefined" :autocomplete="rememberPassword ? 'current-password' : 'off'" maxlength="256" placeholder="请输入密码" @input="passwordInvalid = false" />
-          <button type="button" class="mobile-password-toggle" :aria-label="passwordVisible ? '隐藏密码' : '显示密码'" :aria-pressed="passwordVisible" :disabled="submitting" @click="passwordVisible = !passwordVisible"><Hide v-if="passwordVisible" aria-hidden="true" /><View v-else aria-hidden="true" /></button>
+      <form v-else class="mobile-login-form" novalidate @submit.prevent="submitLogin">
+        <div class="mobile-login-field">
+          <label class="app-form-label" for="mobile-login-username">用户名</label>
+          <input id="mobile-login-username" v-model="username" name="username" :aria-invalid="usernameInvalid" :aria-describedby="usernameInvalid ? 'mobile-login-username-error' : undefined" autocomplete="username" spellcheck="false" autocapitalize="none" maxlength="128" placeholder="请输入用户名" @input="usernameInvalid = false; password = ''; passwordInvalid = false" />
+          <p v-if="usernameInvalid" id="mobile-login-username-error" class="mobile-login-error" role="alert">请输入用户名</p>
         </div>
-        <p v-if="passwordInvalid" id="mobile-login-password-error" class="mobile-login-error" role="alert">请输入密码</p>
-      </div>
-      <div class="mobile-login-options">
-        <van-checkbox v-model="rememberPassword" shape="square" icon-size="14px">记住密码</van-checkbox>
-        <button ref="recoveryTrigger" type="button" class="mobile-account-link" :disabled="submitting" @click="switchRecovery(true)">忘记密码？</button>
-      </div>
-      <p v-if="loginError" class="mobile-login-error" role="alert">{{ loginError }}</p>
-      <van-button class="mobile-account-confirm" type="primary" native-type="submit" block :loading="submitting">登录</van-button>
-      <p class="mobile-login-note">demo环境，随意输入用户名与密码即可登录</p>
-    </form>
+        <div class="mobile-login-field">
+          <label class="app-form-label" for="mobile-login-password">密码</label>
+          <div class="mobile-login-password">
+            <input id="mobile-login-password" v-model="password" name="password" :type="passwordVisible ? 'text' : 'password'" :aria-invalid="passwordInvalid" :aria-describedby="passwordInvalid ? 'mobile-login-password-error' : undefined" :autocomplete="rememberPassword ? 'current-password' : 'off'" maxlength="256" placeholder="请输入密码" @input="passwordInvalid = false" />
+            <button type="button" class="mobile-password-toggle" :aria-label="passwordVisible ? '隐藏密码' : '显示密码'" :aria-pressed="passwordVisible" :disabled="submitting" @click="passwordVisible = !passwordVisible"><Hide v-if="passwordVisible" aria-hidden="true" /><View v-else aria-hidden="true" /></button>
+          </div>
+          <p v-if="passwordInvalid" id="mobile-login-password-error" class="mobile-login-error" role="alert">请输入密码</p>
+        </div>
+        <div class="mobile-login-options">
+          <van-checkbox v-model="rememberPassword" shape="square" icon-size="14px">记住密码</van-checkbox>
+          <button ref="recoveryTrigger" type="button" class="mobile-account-link" :disabled="submitting" @click="switchRecovery(true)">忘记密码？</button>
+        </div>
+        <p v-if="loginError" class="mobile-login-error" role="alert">{{ loginError }}</p>
+        <van-button class="mobile-account-confirm" type="primary" native-type="submit" block :loading="submitting">登录</van-button>
+        <p class="mobile-login-note">demo环境，随意输入用户名与密码即可登录</p>
+      </form>
+    </div>
   </section>
 </template>
 
@@ -120,6 +122,8 @@ async function submitLogin() {
 }
 .mobile-account-heading { margin-bottom: 14px; }
 .mobile-account-access--login { padding-top: 0; }
+/* 背景、标题和表单作为同一面板上移，避免文字压在水面上。 */
+.mobile-login-panel { position: relative; margin: -120px -28px 0; padding: 24px 28px 0; border-radius: 24px 24px 0 0; background: var(--app-color-background); }
 .mobile-account-heading h1 { margin: 0; font-size: 26px; font-weight: 600; line-height: 1.4; }
 .mobile-account-heading p, .mobile-login-note { margin: 6px 0 0; color: var(--app-color-text-secondary); font-size: 12px; line-height: 18px; }
 .mobile-login-form, .mobile-login-field { display: grid; gap: 12px; }

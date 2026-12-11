@@ -93,7 +93,9 @@ export function syncOrderMessages(state, orders, receivedAt) {
   return firstSync || additions.length > 0
 }
 export const unreadCount = (messages, category = '全部') => messages.filter(row => row.unread && (category === '全部' || row.category === category)).length
-export const filterMessages = (messages, category, onlyUnread = false) => messages.filter(row => (category === '全部' || row.category === category) && (!onlyUnread || row.unread))
+export const filterMessages = (messages, category, onlyUnread = false) => messages
+  .filter(row => (category === '全部' || row.category === category) && (!onlyUnread || row.unread))
+  .sort((a, b) => Number(b.unread) - Number(a.unread) || b.time.localeCompare(a.time))
 export function markMessagesRead(state, id) {
   let count = 0
   for (const row of state.messages) if (row.unread && (id == null || row.id === id)) { row.unread = false; count++ }

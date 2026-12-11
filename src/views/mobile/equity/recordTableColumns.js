@@ -6,13 +6,13 @@ import { averageFillPrice, filledAmount } from './orderCalculations.js'
 
 const timeLabel = value => value ? String(value).slice(-8) : '--'
 export function recordTableColumns(kind, design = 'default') {
-  // Customer PositionsTable + columnOptions：总盈亏、实现盈亏不属于当前可选表格列。
   if (kind === 'positions') return [
     { key: 'price', title: '持仓均价', secondTitle: '最新价', width: 64, value: row => price(row.cost, row.market), second: row => price(row.price, row.market), secondTone: row => pnlClass(row.change) },
     { key: 'floatingProfit', title: '浮动盈亏', width: 76, value: row => signedMoney(row.floatingProfit), tone: row => row.floatingProfit >= 0 ? 'equity-positive' : 'equity-negative' },
+    { key: 'dailyRealizedProfit', title: '当日实现盈亏', width: 112, value: row => signedMoney(row.dailyRealizedProfit), tone: row => pnlClass(row.dailyRealizedProfit), hint: '仅展示当日该持仓券平仓参考盈亏，不含手续费、佣金等费用；当日实现盈亏 =（平仓价 − 持仓均价）× 平仓股数；持仓均价按建仓先进先出规则计算，展示币种为标的对应的交易币种。' },
     { key: 'holdingQty', title: '持仓数量', width: 68, value: row => formatNumber(row.qty, 3, false), ...(design === 'baseline' ? { secondTitle: '可用数量', second: row => formatNumber(row.available, 3, false), secondTone: () => 'equity-accent' } : {}) },
     { key: 'valueWan', title: '市值', width: 104, value: row => formatNumber(row.value), ...(design !== 'baseline' ? { secondTitle: '可用数量', second: row => formatNumber(row.available, 3, false), secondTone: () => 'equity-accent' } : {}) },
-    // 基线前五列维持已确认的合并布局，之后对齐 Customer Web 默认持仓字段。
+    // 基线沿用数量合并布局。
     ...(design === 'baseline' ? [{ key: 'opening', title: '期初数量', width: 88, value: row => formatNumber(row.opening ?? 0, 3, false) }] : []),
     { key: 'marginOccupied', title: '保证金占用', secondTitle: '（CNY）', width: 96, value: row => formatNumber(positionMarginInCny(row)) },
     { key: 'marginRate', title: '保证金率', width: 60, value: row => row.marginRate == null || !Number.isFinite(Number(row.marginRate)) ? '--' : `${formatNumber(row.marginRate)}%` },

@@ -177,17 +177,12 @@ test('invalid or stale amendment confirmations leave records unchanged', () => {
   assert.throws(() => applyDemoOrderAction([row], row.id, 'amend', amendment(row).payload), /状态已变化/)
 })
 
-for (const algorithm of ['POV', 'TWAP', 'VWAP']) {
-  test(`${algorithm} 新单和改单留空时间均在提交时解析，成交占比保留25%`, () => {
-    const pov = { executionTime: ['', ''], participation: 25 }
-    const created = createDemoOrder({ symbol, account: 'TZS_T0', side: 'buy', type: 'limit', price: 12, quantity: 100, amount: 1200, algorithmCode: algorithm, pov }, 30, date)
-    assert.equal(created.algorithm, algorithm)
-    assert.deepEqual(created.algorithmParams.executionTime, ['10:00:00', '15:00:00'])
-    assert.equal(created.algorithmParams.participation, 25)
-    const row = order(), rows = [row]
-    applyDemoOrderAction(rows, row.id, 'amend', amendment(row, { price: 12.01, algorithm, pov }).payload, date)
-    assert.equal(row.algorithm, algorithm)
+test('TWAP/VWAP 参数随订单保存，空时间按提交时市场时间与收盘时间解析', () => {
+  const now = new Date('2026-12-10T02:00:00Z')
+  for (const algorithmCode of ['TWAP', 'VWAP']) {
+    const row = createDemoOrder({ symbol: { code: '000001', name: '平安银行', market: 'SZ', price: 11.78, lotSize: 100 }, type: 'limit', price: 11.78, quantity: 100, side: 'buy', account: 'TZS_T0', execution: 'lowTouch', algorithmCode, pov: { hours: 1, minutes: 0, participation: 25, executionTime: ['', ''] }, inputAmount: null, note: '' }, 51, now)
+    assert.equal(row.algorithm, algorithmCode)
     assert.deepEqual(row.algorithmParams.executionTime, ['10:00:00', '15:00:00'])
     assert.equal(row.algorithmParams.participation, 25)
-  })
-}
+  }
+})

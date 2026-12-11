@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
 import { fillProgress, listTabs } from './model.js'
 import { recordTableColumns } from './recordTableColumns.js'
-import { nextTableSort, sortTableRecords } from './tableSorting.js'
+import { canSortTableColumn, nextTableSort, sortTableRecords } from './tableSorting.js'
 import EquityOrderStatus from './EquityOrderStatus.vue'
 import EquityOrderActions from './EquityOrderActions.vue'
 import { resolveFocusColumns, sortFocusRecords } from './focusTableColumns.js'
@@ -47,9 +47,8 @@ watch(() => props.records, fitAccountColumn, { flush: 'post' })
 watch(() => props.columnKeys, fitAccountColumn, { flush: 'post' })
 const sort = ref({ key: '', direction: 'none' })
 const activeSort = computed(() => props.sortState || sort.value)
-const symbolSortColumn = { key: 'name', value: row => row.name }
 const sortedRecords = computed(() => {
-  const rows = props.sortState ? props.records : (isConfigured.value ? sortFocusRecords : sortTableRecords)(props.records, props.kind, activeSort.value.key === 'name' ? symbolSortColumn : columns.value.find(column => column.key === activeSort.value.key), activeSort.value.direction)
+  const rows = props.sortState ? props.records : (isConfigured.value ? sortFocusRecords : sortTableRecords)(props.records, props.kind, columns.value.find(column => column.key === activeSort.value.key), activeSort.value.direction)
   return props.kind === 'orders' && !props.readonly ? [...rows.filter(row => row.status === '异常'), ...rows.filter(row => row.status !== '异常')] : rows
 })
 watch([sortedRecords, isConfigured], ([rows, configured]) => { if (configured) emit('order-change', rows.map(row => row.id)) }, { immediate: true, flush: 'sync' })
@@ -96,10 +95,19 @@ const tableWidth = computed(() => (hasSymbolColumn.value ? symbolColumnWidth.val
         <colgroup><col v-if="hasSymbolColumn" :style="{ width: `${symbolColumnWidth}px` }"><col v-for="column in columns" :key="column.key" :style="{ width: useContentColumnWidths ? undefined : `${column.width}px` }"><col v-if="hasHistoryColumn" :style="{ width: useContentColumnWidths ? undefined : '48px' }"></colgroup>
         <thead>
           <tr>
-            <th v-if="hasSymbolColumn" scope="col" class="table-symbol" :style="{ minWidth: `${symbolColumnWidth}px` }" :aria-sort="sortDirection('name')"><button type="button" class="table-sort-button" :aria-label="sortLabel('name', '标的名称')" @click="sortBy('name')"><span>{{ design === 'baseline' ? '标的名称' : '标的' }}<span class="table-header-secondary">{{ design === 'baseline' ? '代码' : '名称 / 代码' }}</span></span><i class="table-sort-indicator" aria-hidden="true"><i class="ascending" :class="{ 'is-active': sortDirection('name') === 'ascending' }"></i><i class="descending" :class="{ 'is-active': sortDirection('name') === 'descending' }"></i></i></button></th>
-            <th v-for="(column, columnIndex) in columns" :key="column.key" scope="col" :class="{ 'table-text-cell': column.text, 'table-progress-cell': column.key === 'fillProgress', 'table-account-cell': column.key === 'account', 'table-configured-first': isFixedColumn(columnIndex) }" :style="{ ...fixedColumnStyle(columnIndex), minWidth: useContentColumnWidths ? undefined : `${column.width}px`, '--table-column-gap-before': `${column.gapBefore || 0}px` }" :aria-sort="column.key === 'index' ? undefined : sortDirection(column.key)">
-              <slot :name="`header-${column.key}`" :column="column"><template v-if="column.key === 'index'">{{ column.title }}</template>
+            <th v-if="hasSymbolColumn" scope="col" class="table-symbol" :style="{ minWidth: `${symbolColumnWidth}px` }">
+              {{ design === 'baseline' ? '标的名称' : '标的' }}
+              <span class="table-header-secondary">{{ design === 'baseline' ? '代码' : '名称 / 代码' }}</span>
+            </th>
+            <th v-for="(column, columnIndex) in columns" :key="column.key" scope="col" :class="{ 'table-text-cell': column.text, 'table-progress-cell': column.key === 'fillProgress', 'table-account-cell': column.key === 'account', 'table-configured-first': isFixedColumn(columnIndex), 'table-column-with-hint': column.hint }" :style="{ ...fixedColumnStyle(columnIndex), minWidth: useContentColumnWidths ? undefined : `${column.width}px`, '--table-column-gap-before': `${column.gapBefore || 0}px` }" :aria-sort="canSortTableColumn(column.key) ? sortDirection(column.key) : undefined">
+              <slot :name="`header-${column.key}`" :column="column"><template v-if="!canSortTableColumn(column.key)">{{ column.title }}</template>
               <button v-else type="button" class="table-sort-button" :aria-label="sortLabel(column.key, column.title)" @click="sortBy(column.key)"><span>{{ column.title }}<span v-if="column.secondTitle" class="table-header-secondary">{{ column.secondTitle }}</span></span><i class="table-sort-indicator" aria-hidden="true"><i class="ascending" :class="{ 'is-active': sortDirection(column.key) === 'ascending' }"></i><i class="descending" :class="{ 'is-active': sortDirection(column.key) === 'descending' }"></i></i></button></slot>
+              <van-popover v-if="column.hint" theme="dark" placement="bottom" teleport="body">
+                <p class="table-column-hint">{{ column.hint }}</p>
+                <template #reference>
+                  <button type="button" class="table-column-hint-trigger" :aria-label="`${column.title}说明`">ⓘ</button>
+                </template>
+              </van-popover>
             </th>
             <th v-if="hasHistoryColumn" scope="col" class="table-history-cell">历史</th>
           </tr>
@@ -146,6 +154,10 @@ const tableWidth = computed(() => (hasSymbolColumn.value ? symbolColumnWidth.val
 </template>
 
 <style scoped>
+.table-column-with-hint { white-space: nowrap; }
+.table-column-with-hint .table-sort-button { display: inline-flex; width: auto; vertical-align: middle; }
+.table-column-hint-trigger { min-width: 18px; min-height: 32px; margin-left: 4px; padding: 0; border: 0; background: none; color: var(--app-color-text-secondary); }
+.table-column-hint { width: min(240px, calc(100vw - 56px)); margin: 0; padding: 10px 12px; font-size: 12px; line-height: 1.5; white-space: normal; }
 .equity-table-view { display: flex; min-height: 0; flex: 1; flex-direction: column; padding: 0; container-type: inline-size; }
 .equity-table-scroll { min-height: 0; flex: 1; overflow: auto; padding-bottom: var(--equity-order-clearance, 0px); scroll-padding-bottom: var(--equity-order-clearance, 0px); border: 1px solid var(--app-color-border); border-radius: 3px; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--app-color-frame) var(--app-color-surface); }
 .equity-table-scroll:focus-visible { outline: 2px solid var(--app-color-accent); outline-offset: -2px; }
@@ -174,7 +186,6 @@ thead .table-configured-first { z-index: 3; }
 .table-no-columns { margin: 0; padding: 20px 16px; color: var(--app-color-text-secondary); font-size: 13px; line-height: 20px; }
 thead .table-symbol { z-index: 3; padding: 0 4px; }
 .is-position-scroll thead .table-symbol { padding-inline-start: 12px; padding-inline-end: 0; }
-thead .table-symbol .table-sort-button { justify-content: space-between; }
 .table-header-secondary { display: block; margin-top: 2px; }
 .table-detail-trigger { display: block; width: 100%; min-height: 44px; padding: 4px; border: 0; background: none; color: inherit; font-size: inherit; text-align: left; }
 .is-position-scroll .table-detail-trigger { padding-inline-start: 12px; padding-inline-end: 0; }
@@ -183,9 +194,9 @@ thead .table-symbol .table-sort-button { justify-content: space-between; }
 .table-symbol-name { display: block; font-size: inherit; font-weight: 600; line-height: 18px; white-space: nowrap; }
 .table-symbol-code { display: block; margin-top: 2px; color: var(--app-color-text-secondary); font-size: inherit; font-weight: 400; line-height: 16px; }
 .table-cell-secondary { display: block; color: var(--app-color-text-secondary); font-size: inherit; }
-.equity-data-table tbody tr.is-exception > :is(td, th) { background: linear-gradient(rgba(67,35,32,.2),rgba(67,35,32,.2)), var(--app-color-card); }
-.equity-table-view--baseline .equity-data-table tbody tr.is-exception > :is(td, th) { background: linear-gradient(rgba(67,35,32,.2),rgba(67,35,32,.2)), var(--app-color-card); }
-.equity-data-table tbody tr.is-exception { --table-row-surface: #252020; }
+.equity-data-table tbody tr.is-exception > :is(td, th) { background: #302529; }
+.equity-table-view--baseline .equity-data-table tbody tr.is-exception > :is(td, th) { background: #302529; }
+.equity-data-table tbody tr.is-exception { --table-row-surface: #302529; }
 .table-cell-secondary.equity-positive { color: var(--app-color-rise); }
 .table-cell-secondary.equity-negative { color: var(--app-color-fall); }
 .table-cell-secondary.equity-accent { color: var(--app-color-accent); }
@@ -246,7 +257,7 @@ td .record-tag { font-size: inherit; }
 .equity-table-view--baseline td.app-numeric:not(.table-progress-cell) { padding-inline-end: calc(4px + var(--table-sort-gutter)); }
 .equity-table-view--baseline .table-history-cell { text-align: center; }
 .equity-table-view--baseline thead th:not(.table-text-cell):not(.table-symbol):not(.table-progress-cell) .table-sort-button { position: relative; }
-.equity-table-view--baseline thead th:not(.table-text-cell):not(.table-symbol):not(.table-progress-cell) .table-sort-indicator { position: absolute; right: calc(-1 * var(--table-sort-gutter)); }
+.equity-table-view--baseline thead th:not(.table-text-cell):not(.table-symbol):not(.table-progress-cell):not(.table-column-with-hint) .table-sort-indicator { position: absolute; right: calc(-1 * var(--table-sort-gutter)); }
 .equity-table-view--baseline th:is([aria-sort="ascending"], [aria-sort="descending"]) .table-sort-button > span { color: var(--app-color-text); }
 .equity-table-view--baseline thead .table-symbol,
 .equity-table-view--baseline .table-detail-trigger { padding-inline-start: 12px; }
@@ -295,5 +306,4 @@ td .record-tag { font-size: inherit; }
 .order-fill-progress circle { fill: none; stroke-width: 2.5; }
 .order-fill-progress-track { stroke: #41464e; }
 .order-fill-progress-value { stroke: #bb984a; stroke-linecap: round; }
-.equity-data-table tbody tr.is-exception:hover > :is(td, th) { background: linear-gradient(rgba(67,35,32,.3),rgba(67,35,32,.3)), var(--app-color-control); }
 </style>

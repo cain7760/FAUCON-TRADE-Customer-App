@@ -47,13 +47,14 @@ test('操作历史分页不丢记录，尾页/缩小数据/切记录/刷新均�
   scope.stop()
 })
 
-test('两处历史使用统一 Vant 简洁分页，单页隐藏，无每页条数选择', () => {
-  for (const [file, count] of [['./EquityFocusHistory.vue', 'pageCount'], ['./EquityHistoricalData.vue', 'pages']]) {
-    const source = read(file)
-    assert.ok(source.includes(`v-if="${count} > 1"`))
-    assert.match(source, /<van-pagination[^>]*mode="simple"[^>]*class="equity-pagination"/)
-    assert.doesNotMatch(source, /<select|条\/页/)
-  }
+test('操作历史保留简洁分页，历史数据页使用滚动加载且无分页器', () => {
+  const operationHistory = read('./EquityFocusHistory.vue')
+  assert.ok(operationHistory.includes('v-if="pageCount > 1"'))
+  assert.match(operationHistory, /<van-pagination[^>]*mode="simple"[^>]*class="equity-pagination"/)
+  const historicalData = read('./EquityHistoricalData.vue')
+  assert.doesNotMatch(historicalData, /<van-pagination|<select|条\/页/)
+  assert.match(historicalData, /:records="loadedRows"/)
+  assert.match(historicalData, /<VanList[^>]*:finished="!hasMore"[^>]*@load="loadNextBatch"/)
   const plugin = read('../../../plugins/vant.js')
   assert.match(plugin, /\.use\(Pagination\)/)
   assert.match(plugin, /vant\/es\/pagination\/style/)

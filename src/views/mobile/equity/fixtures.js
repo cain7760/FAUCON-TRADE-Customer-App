@@ -8,8 +8,8 @@ import { formatOrderNumber } from '../../../domain/orders/orderNumber.js'
 // Customer PC 演示持仓口径：只用于界面演示，不代表实时持仓或成交回报。
 // 来源：Customer PC 的 src/views/equity/fixtures.js 与 variantData.js
 export const accounts = [
-  { id: 'TZS_T0', name: '自营一号' },
-  { id: 'TZS_T1', name: '自营二号' },
+  { id: 'TZS_T0', name: '自营一号', cash: 945527.41 },
+  { id: 'TZS_T1', name: '自营二号', cash: 620800 },
   // 扩展账户选择列表的展示 mock；无持仓，演示可用余额为 0。
   { id: 'TZS_T2', name: '自营三号' },
   { id: 'TZS_T3', name: '自营四号' },

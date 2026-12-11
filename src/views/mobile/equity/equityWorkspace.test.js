@@ -9,7 +9,7 @@ import * as model from './model.js'
 import * as orderActions from './orderActions.js'
 import * as ledger from './demoLedger.js'
 import * as focusTableColumns from './focusTableColumns.js'
-import { orderAccountOverview } from './accountOverview.js'
+import { orderAccountOverview, accountReferenceNav } from './accountOverview.js'
 import { recordTableColumns } from './recordTableColumns.js'
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
@@ -60,7 +60,7 @@ function setup(file, props = {}, environment = {}) {
   const events = []
   const componentStubs = Object.fromEntries([...descriptor.scriptSetup.content.matchAll(/^import (\w+) from ['"][^'"]+\.vue['"]/gm)].map(([, name]) => [name, {}]))
   // 这些工作台/导出用例冻结订单生命周期；收盘与快照行为由独立业务用例验证。
-  const imports = { flushLunchOperations() {}, useTradingTime, useOrderSessionExpiry: () => () => [], ...vue, ...fixtures, ...model, ...orderActions, ...ledger, ...focusTableColumns, orderAccountOverview, recordTableColumns, ...componentStubs, showAppMessage() {}, document: { querySelector() {} }, ...environment }
+  const imports = { flushLunchOperations() {}, useTradingTime, useOrderSessionExpiry: () => () => [], ...vue, ...fixtures, ...model, ...orderActions, ...ledger, ...focusTableColumns, orderAccountOverview, accountReferenceNav, recordTableColumns, ...componentStubs, showAppMessage() {}, document: { querySelector() {} }, ...environment }
   const component = new Function(...Object.keys(imports), script.replace(/^import .*$/gm, '').replace('export default', 'return'))(...Object.values(imports))
   return { state: component.setup(vue.reactive(props), { emit: (...event) => events.push(event), expose() {} }), events }
 }
@@ -81,25 +81,25 @@ test('品牌背景随权益详情进入和返回切换，不影响首页', () =>
   scope.stop()
 })
 
-test('首页三项资金按列表账户汇总，独立于搜索并随委托占用同步更新', () => {
+test('账户概要按列表账户汇总，独立于搜索并随委托占用同步更新', () => {
   const scope = vue.effectScope()
   const { state } = scope.run(() => setup('./EquityTrading.vue', { design: 'baseline' }))
-  assert.deepEqual(state.portfolioOverview.value, { available: 945527.41, marketValue: 3982887, floatingProfit: 26012 })
+  assert.deepEqual(state.portfolioOverview.value, { referenceNav: 971539.41, available: 945527.41, marketValue: 3982887, dailyRealizedProfit: 220, floatingProfit: 26012 })
   state.applied.positions.symbol = '不存在的证券'
   assert.equal(state.records.value.positions.length, 0)
   assert.equal(state.portfolioOverview.value.marketValue, 3982887, '标的筛选不改变账户资产范围')
   state.selectedAccounts.value = ['TZS_T0', 'TZS_T1']
   assert.equal(state.accountSummary.value, '2个账户')
-  assert.deepEqual(state.portfolioOverview.value, { available: 1566327.41, marketValue: 11359861, floatingProfit: 78036 })
+  assert.deepEqual(state.portfolioOverview.value, { referenceNav: 1644363.41, available: 1566327.41, marketValue: 11359861, dailyRealizedProfit: 660, floatingProfit: 78036 })
   state.demoOrders.value.push({ id: 'overview-buy', account: 'TZS_T0', code: '000001', market: 'SZ', currency: 'CNY', side: 'buy', type: 'limit', status: '待报', price: 11.78, quantity: 100, filledQuantity: 0 })
   assert.equal(state.portfolioOverview.value.available, 1565149.41, '只扣除新增委托占用的1178元')
   state.demoOrders.value.at(-1).status = '撤单'
   assert.equal(state.portfolioOverview.value.available, 1566327.41, '撤单释放后自动恢复可用资金')
   state.selectedAccounts.value = ['TZS_T1']
   assert.equal(state.accountSummary.value, '自营二号')
-  assert.deepEqual(state.portfolioOverview.value, { available: 620800, marketValue: 7376974, floatingProfit: 52024 })
+  assert.deepEqual(state.portfolioOverview.value, { referenceNav: 672824, available: 620800, marketValue: 7376974, dailyRealizedProfit: 440, floatingProfit: 52024 })
   state.selectedAccounts.value = ['TZS_T2']
-  assert.deepEqual(state.portfolioOverview.value, { available: 0, marketValue: 0, floatingProfit: 0 })
+  assert.deepEqual(state.portfolioOverview.value, { referenceNav: null, available: 0, marketValue: 0, dailyRealizedProfit: 0, floatingProfit: 0 })
   scope.stop()
 })
 
@@ -438,7 +438,7 @@ test('持仓抽屉字段和值完整保留，仅调整展示顺序；订单成�
   const actual = state.displayedSections.value.flatMap(section => section.fields)
   const sorted = fields => fields.toSorted((a, b) => a.key.localeCompare(b.key))
   assert.deepEqual(sorted(actual), sorted(expected))
-  assert.deepEqual(actual.map(field => field.key), ['name', 'code', 'price', 'floatingProfit', 'qty', 'available', 'value', 'opening', 'marginOccupied', 'marginRate', 'account', 'market', 'currency', 'direction', 'totalProfit', 'dailyRealizedProfit', 'orderRemark', 'traderRemark'])
+  assert.deepEqual(actual.map(field => field.key), ['name', 'code', 'price', 'floatingProfit', 'dailyRealizedProfit', 'qty', 'available', 'value', 'opening', 'marginOccupied', 'marginRate', 'account', 'market', 'currency', 'direction', 'totalProfit', 'orderRemark', 'traderRemark'])
   assert.ok(!actual.some(field => field.key === 'index'))
   assert.ok(!actual.some(field => field.label === '订单来源'))
   for (const kind of ['orders', 'trades']) {

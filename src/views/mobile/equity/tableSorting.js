@@ -2,8 +2,13 @@ import { positionMarginInCny } from './positionCurrency.js'
 import { activeOrderStatuses, averageFillPrice, canceledValue, filledAmount, frozenMargin } from './orderCalculations.js'
 
 const collator = new Intl.Collator('zh-CN', { numeric: true, sensitivity: 'base' })
-const numericKeys = new Set(['opening', 'available', 'marginRate', 'floatingProfit', 'filledQuantity', 'filledPrice', 'frozenMargin', 'reportQuantity'])
+const numericKeys = new Set(['opening', 'available', 'marginRate', 'floatingProfit', 'dailyRealizedProfit', 'filledQuantity', 'filledPrice', 'frozenMargin', 'reportQuantity'])
+export function canSortTableColumn(key) {
+  return key !== 'name' && key !== 'index'
+}
+
 export function nextTableSort(sort, key) {
+  if (!canSortTableColumn(key)) return sort
   return sort.key !== key ? { key, direction: 'ascending' }
     : sort.direction === 'ascending' ? { key, direction: 'descending' } : { key: '', direction: 'none' }
 }
@@ -28,7 +33,7 @@ export function tableSortValue(kind, column, row) {
 }
 const empty = value => value == null || value === '' || value === '--' || (typeof value === 'number' && !Number.isFinite(value))
 export function sortTableRecords(records, kind, column, direction) {
-  if (!column || !['ascending', 'descending'].includes(direction)) return records
+  if (!column || !canSortTableColumn(column.key) || !['ascending', 'descending'].includes(direction)) return records
   const sign = direction === 'ascending' ? 1 : -1
   return records.map((row, index) => ({ row, index, value: tableSortValue(kind, column, row) })).sort((a, b) => {
     let left = a.value, right = b.value

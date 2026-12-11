@@ -1,4 +1,3 @@
-import * as povSchedule from '../../../domain/orders/povSchedule.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -11,15 +10,15 @@ import * as orderActions from './orderActions.js'
 import * as rules from './orderMarketRules.js'
 import * as decimal from './decimalMath.js'
 import * as calculations from './orderCalculations.js'
-import { orderAccountOverview } from './accountOverview.js'
+import { executionDurationMinutes } from '../../../domain/orders/executionSchedule.js'
+import { povParametersError } from '../../../domain/orders/povSchedule.js'
+import { orderAccountOverview, accountReferenceNav } from './accountOverview.js'
 import { submitDemoOrder } from './demoLedger.js'
 
 function setup(context, layout = 'stacked', options = {}) {
   const { descriptor } = parse(readFileSync(new URL('./EquityOrderEntry.vue', import.meta.url), 'utf8'))
-  const compiled = compileScript(descriptor, { id: 'mobile-market-test' })
-  const script = compiled.content
-  const declaredVueImports = Object.fromEntries(compiled.scriptSetupAst.filter(node => node.type === 'ImportDeclaration' && node.source.value === 'vue').flatMap(node => node.specifiers.map(specifier => [specifier.local.name, vue[specifier.imported.name]])))
-  const imports = { ...povSchedule, povParametersError: (symbol, params, _now, required) => povSchedule.povParametersError(symbol, params, new Date('2026-11-12T10:00:00+08:00'), required), povExecutionTimeError: (symbol, range) => povSchedule.povExecutionTimeError(symbol, range, new Date('2026-11-12T10:00:00+08:00')), ...declaredVueImports, ...fixtures, ...model, ...orderModel, ...orderActions, ...rules, ...decimal, ...calculations, orderAccountOverview,
+  const script = compileScript(descriptor, { id: 'mobile-market-test' }).content
+  const imports = { executionDurationMinutes, povOrderTimeError: () => '', povParametersError, EquityExecutionTimeRange: {}, ...vue, ...fixtures, ...model, ...orderModel, ...orderActions, ...rules, ...decimal, ...calculations, orderAccountOverview, accountReferenceNav,
     showSuccessToast() {}, document: { addEventListener() {}, removeEventListener() {} }, AppSelectField: {}, EquityAccountTrigger: {}, EquitySheetClose: {}, EquitySymbolPicker: {}, EquityOrderBook: {}, EquityAccountPicker: {}, EquityPovDeadline: {}, EquityAccountSummary: {} }
   const component = new Function(...Object.keys(imports), script.replace(/^import .*$/gm, '').replace('export default', 'return'))(...Object.values(imports))
   return component.setup(vue.reactive({ show: true, context, layout, fullCapabilities: false, systemRunning: true, overviewAccountIds: [], ...options }), { expose() {}, emit: options.emit || (() => {}) })
@@ -120,26 +119,20 @@ test('预览警告不决定成交结果，提交时资金充足仍可成功', as
   assert.equal(orders.length, count + 1)
 })
 
-test('DMA直接应用，POV和TWAP及VWAP确认保存并支持取消', async () => {
- const scope = vue.effectScope()
- const form = scope.run(() => setup({action:'new'}, 'split', {design:'baseline'}))
- form.selectAlgorithm('DMA')
- for (const algorithm of ['POV','TWAP','VWAP']) {
-  form.selectAlgorithm(algorithm)
-  assert.equal(form.page.value, 'algorithm')
-  form.algorithmDraft.executionTime = ['13:00','14:00']
-  form.algorithmDraft.participation = 20
-  form.back()
-  assert.equal(form.draft.algorithm, 'DMA')
-  form.selectAlgorithm(algorithm)
-  assert.deepEqual(form.algorithmDraft.executionTime, form.draft.pov.executionTime || ['', ''])
-  form.algorithmDraft.executionTime = ['13:00','14:00']
-  form.applyAlgorithm()
-  assert.equal(form.draft.algorithm, algorithm)
-  assert.deepEqual(form.draft.pov.executionTime, ['13:00','14:00'])
-  form.selectAlgorithm('DMA')
- }
- scope.stop()
+test('四种算法确认才生效，取消保留原参数，旧 none 归并 DMA', t => {
+  const scope = vue.effectScope(); t.after(() => scope.stop())
+  const form = scope.run(() => setup({ action: 'new' }, 'split', { design: 'baseline' }))
+  assert.deepEqual(form.algorithmDialogOptions.value.map(option => option.value), ['POV', 'DMA', 'TWAP', 'VWAP'])
+  form.draft.algorithm = 'DMA'
+  for (const value of ['POV', 'TWAP', 'VWAP']) {
+    form.selectAlgorithm(value); assert.equal(form.page.value, 'algorithm'); assert.equal(form.draft.algorithm, 'DMA')
+    form.back(); assert.equal(form.draft.algorithm, 'DMA')
+    form.selectAlgorithm(value); form.algorithmDraft.participation = 26; form.applyAlgorithm(); assert.equal(form.page.value, 'algorithm')
+    form.algorithmDraft.participation = 25; form.applyAlgorithm(); assert.equal(form.draft.algorithm, value)
+    assert.deepEqual(form.draft.pov.executionTime, ['', ''])
+    form.draft.algorithm = 'DMA'
+  }
+  form.selectAlgorithm('none'); form.applyAlgorithm(); assert.equal(form.draft.algorithm, 'DMA')
 })
 
 test('单位菜单保持数量切换、同项重选、金额换算的原规则', async t => {
@@ -367,13 +360,51 @@ test('新版比例价变及限价点价保留比例，点击输入切为股数�
   assert.equal(form.estimate.value.buy, 900)
   assert.equal(form.estimate.value.sell, 900)
   form.selectFraction(50); form.setType('market'); await vue.nextTick()
-  assert.equal(form.draft.mode, 'quantity')
-  assert.equal(form.showsFraction.value, false)
-  assert.equal(form.draft.value, '')
+  assert.equal(form.draft.mode, 'percentage')
+  assert.equal(form.sizeInputValue.value, '50%')
+  assert.equal(form.estimate.value.sell, 4600)
+  form.setType('limit'); await vue.nextTick()
+  assert.equal(form.sizeInputValue.value, '50%')
+  assert.equal(form.draft.price, 11.78)
   form.selectFraction(50); form.changeAccount('TZS_T1'); await vue.nextTick()
   assert.equal(form.draft.mode, 'quantity')
   assert.equal(form.draft.fraction, 0)
   scope.stop()
+})
+
+test('现版和新版切换价格类型保留手输股数和限价金额，主动切换规模模式时清空', async t => {
+  const scope = vue.effectScope()
+  t.after(() => scope.stop())
+  for (const fullCapabilities of [false, true]) {
+    const form = scope.run(() => setup({ action: 'new' }, 'split', { fullCapabilities }))
+    form.draft.price = 12.34
+    form.sizeInputValue.value = 900
+    await vue.nextTick()
+    form.setType('market')
+    assert.equal(form.sizeInputValue.value, 900)
+    form.setType('limit')
+    assert.equal(form.sizeInputValue.value, 900)
+    assert.equal(form.draft.price, 12.34)
+    form.setMode('amount')
+    assert.equal(form.sizeInputValue.value, '')
+    form.sizeInputValue.value = 24000
+    form.setType('market')
+    assert.equal(form.sizeInputValue.value, '')
+    assert.equal(orderModel.canPreviewOrder(form.draft, form.symbol.value, form.estimate.value, 'buy'), false)
+    form.setType('limit')
+    assert.equal(form.sizeInputValue.value, 24000)
+    form.setMode('quantity')
+    assert.equal(form.sizeInputValue.value, '')
+    assert.equal(form.draft.price, 12.34)
+    form.selectFraction(37)
+    form.setType('market')
+    assert.equal(form.sizeInputValue.value, '37%')
+    form.setType('limit')
+    assert.equal(form.sizeInputValue.value, '37%')
+    form.setMode('amount')
+    assert.equal(form.sizeInputValue.value, '')
+    assert.equal(form.draft.fraction, 0)
+  }
 })
 
 test('新版平仓手工数量反映可卖比例，比例模式保留卖出容量计算', async () => {
@@ -393,11 +424,11 @@ test('新版平仓手工数量反映可卖比例，比例模式保留卖出容�
 test('新版资产概要按列表多选账户汇总，切换交易账户不改变概要范围', async () => {
   const scope = vue.effectScope(), form = scope.run(() => setup({ action: 'new' }, 'split', { fullCapabilities: true, overviewAccountIds: ['TZS_T0', 'TZS_T1'] }))
   const summary = form.accountOverview.value
-  assert.deepEqual(summary, { available: 1566327.41, marketValue: 11359861, floatingProfit: 78036 })
+  assert.deepEqual(summary, { available: 1566327.41, marketValue: 11359861, dailyRealizedProfit: 660, floatingProfit: 78036, referenceNav: 1644363.41 })
   form.changeAccount('TZS_T1'); await vue.nextTick()
   assert.deepEqual(form.accountOverview.value, summary)
   form.props.overviewAccountIds = ['TZS_T1']
-  assert.deepEqual(form.accountOverview.value, orderAccountOverview('TZS_T1', fixtures.demoRecords.positions))
+  assert.deepEqual(form.accountOverview.value, { ...orderAccountOverview('TZS_T1', fixtures.demoRecords.positions), referenceNav: 672824 })
   scope.stop()
 })
 
@@ -516,7 +547,7 @@ test('比例展示覆盖零值和满额，点价、价格变化、模式切换�
 test('滑块数量及金额沿用 Customer 口径，万股换算保留实际股数', async () => {
   const { descriptor } = parse(readFileSync(new URL('../../equity/components/OrderTicket.vue', import.meta.url), 'utf8'))
   const script = compileScript(descriptor, { id: 'customer-slider-parity' }).content
-  const imports = { ...vue, money: value => model.formatNumber(value, 2), number: value => model.formatNumber(value, 0), ArrowDown: {}, ArrowUp: {}, CircleClose: {}, InfoFilled: {} }
+  const imports = { executionDurationMinutes, povOrderTimeError: () => '', povParametersError, EquityExecutionTimeRange: {}, ...vue, money: value => model.formatNumber(value, 2), number: value => model.formatNumber(value, 0), ArrowDown: {}, ArrowUp: {}, CircleClose: {}, InfoFilled: {} }
   const component = new Function(...Object.keys(imports), script.replace(/^import .*$/gm, '').replace('export default', 'return'))(...Object.values(imports))
   const scope = vue.effectScope()
   const form = scope.run(() => setup({ action: 'new' }))
@@ -621,18 +652,26 @@ test('移除数量加减不改变股、万股、金额单位与比例的计算�
   scope.stop()
 })
 
-test('算法参数取消丢弃临时起止时间和成交占比', () => {
- const scope = vue.effectScope()
- const form = scope.run(() => setup({action:'new'}))
- form.draft.algorithm = 'TWAP';form.draft.value = 900
- form.navigate('algorithm')
- form.algorithmDraft.executionTime = ['11:00','12:00'];form.algorithmDraft.participation = 20
- form.back()
- assert.equal(form.draft.pov.participation, 25)
- assert.equal(form.draft.value, 900)
- form.navigate('algorithm')
- assert.deepEqual(form.algorithmDraft.executionTime, ['', ''])
- scope.stop()
+test('算法弹窗取消丢弃临时参数，确认仅应用算法且保留下单草稿', async () => {
+  const scope = vue.effectScope(), form = scope.run(() => setup({ action: 'new' }))
+  Object.assign(form.draft, { algorithm: 'POV', price: 11.78, value: 900, pov: { hours: 1, minutes: 0, participation: 10 } })
+  form.navigate('algorithm')
+  assert.equal(form.page.value, 'algorithm')
+  assert.equal(form.title.value, '下单')
+  Object.assign(form.algorithmDraft, { value: 'DMA', participation: 20 })
+  form.back(); await vue.nextTick()
+  assert.equal(form.draft.algorithm, 'POV')
+  assert.equal(form.draft.pov.participation, 10)
+  form.navigate('algorithm')
+  assert.equal(form.algorithmDraft.value, 'POV')
+  assert.equal(form.algorithmDraft.participation, 10)
+  Object.assign(form.algorithmDraft, { hours: 2, minutes: 30, participation: 25, executionTime: ['', ''] })
+  form.applyAlgorithm(); await vue.nextTick()
+  assert.equal(form.page.value, 'form')
+  assert.deepEqual(form.draft.pov, { hours: 2, minutes: 30, participation: 25, executionTime: ['', ''] })
+  assert.equal(form.draft.price, 11.78)
+  assert.equal(form.draft.value, 900)
+  scope.stop()
 })
 
 test('算法弹窗无效POV不能保存，Escape只取消弹窗且保留草稿', async () => {
@@ -702,16 +741,11 @@ test('App 追单、平仓、改单共用面板均不显示港股市价选项', a
 })
 
 
-test('可选时间允许留空，时间倒序与非法成交占比阻止保存', () => {
- const scope = vue.effectScope()
- const form = scope.run(() => setup({action:'new'}))
- form.selectAlgorithm('VWAP')
- form.algorithmDraft.executionTime = ['14:00','13:00'];form.applyAlgorithm()
- assert.equal(form.page.value, 'algorithm')
- form.algorithmDraft.executionTime = ['', ''];form.algorithmDraft.participation = 26;form.applyAlgorithm()
- assert.equal(form.page.value, 'algorithm')
- form.algorithmDraft.participation = 20;form.applyAlgorithm()
- assert.equal(form.page.value, 'form')
- assert.equal(form.draft.algorithm, 'VWAP')
- scope.stop()
+test('App 新算法采用起止时间，非法时间不可确认且不改原算法参数', () => {
+  const scope = vue.effectScope(), form = scope.run(() => setup({action:'new'}))
+  form.selectAlgorithm('VWAP'); form.algorithmDraft.executionTime = ['', '25:00']; form.applyAlgorithm()
+  assert.equal(form.page.value, 'algorithm'); assert.notEqual(form.draft.algorithm, 'VWAP')
+  form.algorithmDraft.executionTime = ['', '']; form.applyAlgorithm()
+  assert.equal(form.draft.algorithm, 'VWAP'); assert.deepEqual(form.draft.pov.executionTime, ['', ''])
+  scope.stop()
 })

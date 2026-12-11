@@ -19,6 +19,9 @@ export function useHistoryRecords({ readSource = () => ({}), accounts = [], now 
   const rows = computed(() => sortHistoryRecords(kind.value, filterHistoryRecords(kind.value, records.value[kind.value], state.value.applied, today.value), state.value.sort))
   const pages = computed(() => Math.max(1, Math.ceil(rows.value.length / state.value.pageSize)))
   const pageRows = computed(() => rows.value.slice((state.value.page - 1) * state.value.pageSize, state.value.page * state.value.pageSize))
+  const loadedRows = computed(() => rows.value.slice(0, state.value.page * state.value.pageSize))
+  const hasMore = computed(() => state.value.page < pages.value)
+  function loadMore() { if (hasMore.value) state.value.page++ }
   const maxDate = computed(() => today.value)
   watch([rows, () => state.value.pageSize], () => { state.value.page = Math.min(state.value.page, pages.value) })
   function query(syncSource = true) {
@@ -47,5 +50,5 @@ export function useHistoryRecords({ readSource = () => ({}), accounts = [], now 
     setTimeout(() => URL.revokeObjectURL(href), 1000)
     return csv.count
   }
-  return { kind, state, draft, columns, rows, pageRows, maxDate, pages, query, reset, sortBy, exportRecords, accountIds }
+  return { kind, state, draft, columns, rows, pageRows, loadedRows, hasMore, loadMore, maxDate, pages, query, reset, sortBy, exportRecords, accountIds }
 }

@@ -10,7 +10,6 @@ import DataPage from './equity/EquityHistoricalData.vue'
 import MessagesPage from '../messages/MessagesPage.vue'
 import MobileStatusBar from './components/MobileStatusBar.vue'
 import { createMessageCenter } from '../../store/messageCenter.js'
-import { leaveDemoSession } from '../../domain/auth/demoSession.js'
 import { showAppMessage } from '../../plugins/message.js'
 import './equity/focus-design.css'
 import './equity/concept-c.css'
@@ -18,9 +17,8 @@ import './equity/concept-c.css'
 defineProps({ orderLayout: { type: String, default: 'split' }, orderReview: Boolean, design: { type: String, default: 'baseline' }, appReview: Boolean })
 
 const MobileAccountAccess = defineAsyncComponent(() => import('./MobileAccountAccess.vue'))
+const MobileProfile = defineAsyncComponent(() => import('./components/MobileProfile.vue'))
 const changingPassword = ref(false)
-const loginUrl = new URL(window.location.href)
-loginUrl.searchParams.set('view', 'login')
 
 const activeTab = ref('equity')
 watch(activeTab, () => { changingPassword.value = false })
@@ -67,25 +65,11 @@ const tabs = [
 
       <section class="mobile-content" aria-label="页面内容">
         <EquityTrading ref="equityTrading" v-show="activeTab === 'equity'" :order-layout="orderLayout" :order-review="orderReview" :design="design" :app-review="appReview" @overlay-change="isEquityOverlayOpen = $event" @home-change="isEquityHome = $event" />
+        <section v-if="activeTab === 'options'" class="mobile-development-page" aria-labelledby="options-title"><h1 id="options-title">期权交易</h1><p role="status">开发中</p></section>
         <KeepAlive><DataPage v-if="activeTab === 'data'" :design="design" :read-history-source="readHistorySource" @overlay-change="isEquityOverlayOpen = $event" /></KeepAlive>
         <KeepAlive><MessagesPage v-if="activeTab === 'messages'" :messages="messages" @read="messageCenter.markRead($event)" @read-all="messageCenter.markRead()" @open-order="openMessageOrder" @detail-change="isMessageDetail = $event" /></KeepAlive>
         <MobileAccountAccess v-if="activeTab === 'profile' && changingPassword" change-password @close="changingPassword = false" />
-        <section v-else-if="activeTab === 'profile'" class="profile-page mobile-profile-page" aria-label="我的">
-          <h1>我的</h1>
-          <section class="mobile-profile-settings" aria-labelledby="mobile-account-settings-title">
-            <h2 id="mobile-account-settings-title">系统设置</h2>
-            <button type="button" class="mobile-profile-action" @click="changingPassword = true">修改密码</button>
-            <a class="mobile-profile-action" :href="loginUrl.href">登录</a>
-          </section>
-          <section class="profile-demo-settings" aria-labelledby="demo-time-title">
-            <h2 id="demo-time-title">演示交易时间</h2>
-            <div class="equity-demo-time-controls" role="group" aria-labelledby="demo-time-title">
-              <button type="button" :aria-pressed="equityTrading?.tradingTimeMode === 'trading'" @click="equityTrading?.setTradingTimeMode('trading')">交易时间</button>
-              <button type="button" :aria-pressed="equityTrading?.tradingTimeMode === 'non-trading'" @click="equityTrading?.setTradingTimeMode('non-trading')">非交易时间</button>
-            </div>
-          </section>
-          <van-button class="mobile-profile-logout" round @click="leaveDemoSession()">退出登录</van-button>
-        </section>
+        <MobileProfile v-else-if="activeTab === 'profile'" @change-password="changingPassword = true" />
       </section>
 
       <nav v-if="isBottomNavVisible" class="bottom-nav" aria-label="主导航" :inert="isEquityOverlayOpen ? true : undefined">
@@ -156,22 +140,7 @@ const tabs = [
 </template>
 
 <style scoped>
-.profile-page { padding: 16px 12px; }
-.profile-page h1 { margin: 0 0 24px; font-size: 20px; }
-.profile-demo-settings { padding: 16px; border-radius: 8px; background: var(--app-color-surface); }
-.profile-demo-settings h2 { margin: 0 0 12px; font-size: 14px; font-weight: 400; }
-.equity-demo-time-controls { display: flex; align-items: center; gap: 12px; }
-.equity-demo-time-controls button { min-height: 28px; padding: 0 6px; border: 0; border-radius: 3px; background: transparent; color: var(--app-color-text-secondary); font-size: 12px; }
-.equity-demo-time-controls button[aria-pressed="true"] { color: var(--app-color-accent); }
-</style>
-
-<style scoped>
-.mobile-profile-page { height: 100%; overflow-y: auto; padding: 16px 12px; }
-.mobile-profile-page h1 { margin: 0 0 24px; font-size: 20px; }
-.mobile-profile-settings { margin-bottom: 12px; padding: 16px; border-radius: 8px; background: var(--app-color-card); }
-.mobile-profile-settings h2 { margin: 0; font-size: 14px; font-weight: 500; }
-.mobile-profile-action { display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0; border: 0; border-bottom: 1px solid var(--app-color-border); background: transparent; color: var(--app-color-text); text-decoration: none; font-size: 14px; }
-.mobile-profile-action:last-child { border-bottom: 0; }
-.mobile-profile-action:focus-visible { outline: 2px solid var(--app-color-accent); }
-.mobile-profile-logout { display: block; width: calc(100% - 48px); margin: 48px auto 0; --van-button-default-background: var(--app-color-card); --van-button-default-border-color: var(--app-color-frame); --van-button-default-color: var(--app-color-text); }
+.mobile-development-page { display: flex; height: 100%; flex-direction: column; padding: 16px 12px calc(var(--mobile-bottom-nav-height, 0px) + 24px); }
+.mobile-development-page h1 { margin: 0; font-size: 20px; font-weight: 600; line-height: 28px; }
+.mobile-development-page p { display: grid; flex: 1; place-items: center; margin: 0; color: var(--app-color-text-secondary); font-size: 16px; }
 </style>

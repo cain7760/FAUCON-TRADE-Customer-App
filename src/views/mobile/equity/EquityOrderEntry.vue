@@ -1,16 +1,16 @@
 <script setup>
-import { povParametersError, povExecutionTimeError, povParticipationError } from '../../../domain/orders/povSchedule.js'
-import { marketClock, orderMarket } from '../../../domain/orders/marketSession.js'
-import { executionShortcut } from '../../../domain/orders/executionSchedule.js'
+import EquityExecutionTimeRange from './EquityExecutionTimeRange.vue'
+import { executionDurationMinutes } from '../../../domain/orders/executionSchedule.js'
+import { povParametersError, povOrderTimeError } from '../../../domain/orders/povSchedule.js'
 import AppSelectField from '../../../components/ui/AppSelectField.vue'
 import EquitySheetClose from './EquitySheetClose.vue'
 import { computed, nextTick, reactive, ref, shallowRef, useId, watch } from 'vue'
 import { showSuccessToast } from 'vant'
 import { accounts, demoRecords, orderInstruments } from './fixtures.js'
 import { accountLabel, formatNumber } from './model.js'
-import { algorithmOptions, applyBookPrice, canPreviewOrder, changeOrderMode, changeOrderType, defaultOrderAlgorithm, demoOrderCash, largeOrderAmount, orderError, orderEstimates, resetOrderSize } from './orderModel.js'
+import { algorithmOptions, applyBookPrice, canPreviewOrder, changeOrderMode, changeOrderType, defaultOrderAlgorithm, demoOrderCash, largeOrderAmount, orderError, orderEstimates, resetOrderSize, validPov, isScheduledAlgorithm, normalizeOrderAlgorithm } from './orderModel.js'
 import { amendmentDraft, amendmentError, amendmentEstimate, amendmentFilledAmount, amendmentPayload } from './orderActions.js'
-import { orderAccountOverview } from './accountOverview.js'
+import { orderAccountOverview, accountReferenceNav } from './accountOverview.js'
 import { decimalProduct, decimalSum, quantityForAmount, truncateDecimal } from './decimalMath.js'
 import { orderNotional, pricePrecision } from './orderCalculations.js'
 import EquitySymbolPicker from './EquitySymbolPicker.vue'
@@ -33,17 +33,8 @@ const isPaused = computed(() => props.fullCapabilities && props.systemRunning ==
 // 视图偏好不随下单子页面或账户切换重置，避免隐藏后的资金意外重新显示。
 const assetsVisible = ref(true), assetsCollapsed = ref(true)
 const accountId = ref(accounts[0].id), symbolCode = ref('000001'), manualSymbol = ref(null)
-const draft = reactive({ execution: 'lowTouch', type: 'limit', price: '', mode: 'quantity', value: '', unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: 'DMA', pov: { executionTime: ['', ''], hours: 1, minutes: 0, participation: 25 }, note: '' })
-const executionTimeOptions = Array.from({ length: 1440 }, (_, minute) => {
-  const value = `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`
-  return { text: value, value }
-})
-const algorithmDraft = reactive({ executionTime: ['', ''], value: 'DMA', hours: 1, minutes: 0, participation: 25 })
-const algorithmConfigNow = ref(new Date())
-const defaultStartTime = () => marketClock(new Date(), orderMarket(symbol.value || {}) || 'A').time.slice(0, 5)
-const algorithmParameterError = computed(() => algorithmDraft.value === 'DMA' ? '' : povParametersError(symbol.value, algorithmDraft, algorithmConfigNow.value, true))
-const algorithmTimeError = computed(() => algorithmDraft.value === 'DMA' ? '' : povExecutionTimeError(symbol.value, algorithmDraft.executionTime || ['', ''], algorithmConfigNow.value))
-const algorithmParticipationError = computed(() => algorithmDraft.value === 'DMA' ? '' : povParticipationError(algorithmDraft.participation))
+const draft = reactive({ execution: 'lowTouch', type: 'limit', price: '', mode: 'quantity', value: '', unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: 'DMA', pov: { hours: 1, minutes: 0, participation: 25, executionTime: ['', ''] }, note: '' })
+const algorithmDraft = reactive({ value: 'DMA', hours: 1, minutes: 0, participation: 25, executionTime: ['', ''] })
 watch(() => algorithmDraft.hours, value => { if (Number(value) === 6 && Number(algorithmDraft.minutes) > 30) algorithmDraft.minutes = 30 })
 const customDraft = reactive({ name: '', code: '', market: 'A' })
 const instruments = orderInstruments
@@ -64,23 +55,20 @@ const position = computed(() => positions.value.find(row => row.account === acco
 const amendmentOptions = computed(() => ({ pcParity: props.fullCapabilities, totalAmount: amendmentTotalAmount.value }))
 const estimate = computed(() => isAmend.value ? amendmentEstimate(draft, props.context.record, symbol.value, cashBalances.value[accountId.value], amendmentOptions.value) : orderEstimates(draft, symbol.value, cashBalances.value[accountId.value], position.value?.available))
 const positionCodes = computed(() => positions.value.filter(row => row.account === accountId.value && row.qty > 0).map(row => row.code))
-const accountOverview = computed(() => orderAccountOverview(props.fullCapabilities && props.overviewAccountIds?.length ? props.overviewAccountIds : accountId.value, positions.value, cashBalances.value))
-const algorithmLabel = computed(() => algorithmOptions.find(option => option.value === draft.algorithm)?.label)
-const algorithmDialogOptions = computed(() => algorithmOptions)
-const algorithmSummary = computed(() => {
-  if (!['POV', 'TWAP', 'VWAP'].includes(draft.algorithm)) return ''
-  const range = draft.pov.executionTime
-  const time = range ? `${range[0]?.slice(0, 5) || '即时'}–${range[1]?.slice(0, 5) || '收盘'}` : `${draft.pov.hours}h ${draft.pov.minutes}m`
-  return `${time} ${draft.pov.participation}%`
+const accountOverview = computed(() => {
+  const ids = props.fullCapabilities && props.overviewAccountIds?.length ? props.overviewAccountIds : [accountId.value]
+  const overview = orderAccountOverview(ids, positions.value, cashBalances.value)
+  return { ...overview, referenceNav: accountReferenceNav(ids, overview.floatingProfit, Object.fromEntries(accounts.map(account => [account.id, account.cash]))) }
 })
-function selectAlgorithm(value, event) {
+const algorithmLabel = computed(() => algorithmOptions.find(option => option.value === normalizeOrderAlgorithm(draft.algorithm))?.label)
+const algorithmDialogOptions = computed(() => algorithmOptions)
+const algorithmParameterError = computed(() => isScheduledAlgorithm(algorithmDraft.value) ? povParametersError(symbol.value, algorithmDraft, new Date(), true) : '')
+const algorithmTrigger = ref(null)
+function selectAlgorithm(value) {
+  value = normalizeOrderAlgorithm(value)
   if (!algorithmOptions.some(option => option.value === value)) return
-  if (value !== 'DMA') {
-    navigate('algorithm', event)
-    algorithmDraft.value = value
-  } else {
-    draft.algorithm = value
-  }
+  navigate('algorithm', { currentTarget: algorithmTrigger.value })
+  algorithmDraft.value = value
 }
 const usesAmount = computed(() => draft.mode === 'amount')
 // 金额始终以元保存，单位切换只转换输入框的显示值。
@@ -168,7 +156,8 @@ function initialize() {
   accountId.value = record?.account || props.overviewAccountIds?.[0] || accounts[0].id
   symbolCode.value = record?.code || instruments[0].code
   manualSymbol.value = null
-  Object.assign(draft, { execution: 'lowTouch', type: 'limit', price: symbol.value?.price || '', mode: 'quantity', value: '', unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: defaultOrderAlgorithm(symbol.value?.market), pov: { executionTime: ['', ''], hours: 1, minutes: 0, participation: 25 }, note: '' })
+  draft.limitAmount = undefined
+  Object.assign(draft, { execution: 'lowTouch', type: 'limit', price: symbol.value?.price || '', mode: 'quantity', value: '', unit: 'shares', amountUnit: 'yuan', fraction: 0, algorithm: defaultOrderAlgorithm(symbol.value?.market), pov: { hours: 1, minutes: 0, participation: 25, executionTime: ['', ''] }, note: '' })
   // PC 持仓点“下单”只继承明确执行类型，来源集合不等同于本次委托类型。
   if (props.fullCapabilities && props.context.action === 'new') {
     draft.execution = (record?.executionType || (record?.orderType === '手工单' ? 'highTouch' : 'lowTouch')) === 'highTouch' ? 'highTouch' : 'lowTouch'
@@ -198,8 +187,7 @@ watch(() => [draft.value, draft.unit, draft.mode, estimate.value.maxSell, estima
 function navigate(next, event) {
   formReturnFocus = event?.currentTarget || formReturnFocus
   error.value = ''
-  if (next === 'algorithm') algorithmConfigNow.value = new Date()
-  if (next === 'algorithm') Object.assign(algorithmDraft, { value: draft.algorithm, ...draft.pov, executionTime: draft.pov.executionTime?.slice() || ['', ''] })
+  if (next === 'algorithm') Object.assign(algorithmDraft, { value: normalizeOrderAlgorithm(draft.algorithm), ...draft.pov, executionTime: draft.pov.executionTime?.slice() || ['', ''] })
   page.value = next
   if (next !== 'algorithm') nextTick(() => next === 'symbols' ? symbolPicker.value?.focusSearch() : heading.value?.focus())
 }
@@ -216,7 +204,7 @@ function updatePopup(show) {
 function selectSymbol(row) {
   symbolCode.value = row.code; manualSymbol.value = row.isManual ? row : null
   if (row.isManual) { draft.mode = 'quantity'; draft.unit = 'shares' }
-  draft.price = row.price ?? ''; draft.algorithm = defaultOrderAlgorithm(row.market); draft.note = ''; resetSize(); back()
+  draft.pov.executionTime = ['', '']; draft.price = row.price ?? ''; draft.algorithm = defaultOrderAlgorithm(row.market); draft.note = ''; resetSize(); back()
 }
 function clearSymbol() { symbolCode.value = ''; manualSymbol.value = null; draft.price = ''; draft.note = ''; resetSize() }
 function changeAccount(id) { if (id !== accountId.value) { accountId.value = id; draft.note = ''; resetSize() }; back() }
@@ -228,13 +216,16 @@ function changeExecution(value) {
   draft.note = ''; resetSize()
 }
 function setType(value) {
-  if (props.fullCapabilities && normalizeOrderType(value, symbol.value) === draft.type) return
+  const type = normalizeOrderType(value, symbol.value)
+  if (type === draft.type) return
   if (props.fullCapabilities && isAmend.value) {
-    draft.type = normalizeOrderType(value, symbol.value)
-    if (draft.type === 'market') setMode('quantity')
+    draft.type = type
+    if (type === 'market') setMode('quantity')
     return
   }
-  showsFraction.value = false; changeOrderType(draft, value, symbol.value)
+  const previousMode = draft.mode
+  changeOrderType(draft, type, symbol.value)
+  if (showsFraction.value && draft.mode !== previousMode) selectFraction(draft.fraction)
 }
 function setMode(value) {
   if (props.fullCapabilities && isAmend.value) {
@@ -303,15 +294,14 @@ function handleAlgorithmKeydown(event) {
   algorithmDraft.value = algorithmOptions[next].value
   nextTick(() => tabs[next]?.focus())
 }
-function chooseExecutionTime(value) {
-  const range = executionShortcut(symbol.value, value, new Date(), 3, true, true)
-  if (range) algorithmDraft.executionTime = range
-}
 function applyAlgorithm() {
-  algorithmConfigNow.value = new Date()
-  if (algorithmParameterError.value) return
+  if (isScheduledAlgorithm(algorithmDraft.value)) {
+    const message = povParametersError(symbol.value, algorithmDraft, new Date(), true)
+    if (message) { error.value = message; return }
+  }
   draft.algorithm = algorithmDraft.value
-  draft.pov = { executionTime: algorithmDraft.executionTime?.slice() || ['', ''], hours: Number(algorithmDraft.hours), minutes: Number(algorithmDraft.minutes), participation: Number(algorithmDraft.participation) }
+  const duration = executionDurationMinutes(symbol.value, (algorithmDraft.executionTime || ['', '']).map(value => value.slice(0, 5)), new Date(), true, true)
+  draft.pov = { hours: duration > 0 ? Math.floor(duration / 60) : Number(algorithmDraft.hours), minutes: duration > 0 ? duration % 60 : Number(algorithmDraft.minutes), participation: Number(algorithmDraft.participation), executionTime: algorithmDraft.executionTime?.slice() || ['', ''] }
   back()
 }
 function addManualSymbol() {
@@ -319,6 +309,8 @@ function addManualSymbol() {
   selectSymbol({ name: customDraft.name.trim(), code: customDraft.code.trim(), market: customDraft.market, isManual: true })
 }
 function preview(side, event) {
+  const timeError = povOrderTimeError({ ...symbol.value, algorithm: draft.algorithm, executionType: draft.execution })
+  if (timeError) { error.value = timeError; return }
   if (isPaused.value) { error.value = '当前时间系统暂停交易，暂不支持下单'; return }
   if (isAmend.value) {
     const row = props.context.record
@@ -343,6 +335,8 @@ function preview(side, event) {
 function confirmDemo() {
   if (isPaused.value) { error.value = '当前时间系统暂停交易，暂不支持下单'; return }
   if (!snapshot.value) return
+  const timeError = povOrderTimeError({ ...snapshot.value.symbol, algorithm: snapshot.value.algorithm, executionType: snapshot.value.execution })
+  if (timeError) { error.value = timeError; return }
   const typeError = orderTypeError(snapshot.value.type, snapshot.value.symbol)
   if (typeError) { error.value = typeError; return }
   if (isAmend.value) {
@@ -438,13 +432,16 @@ function handleKeyboard(event) {
                 <p v-if="lotError" class="ticket-error" role="alert">订单数量须为 {{ estimate.lot }} 股的整数倍</p><p v-if="usesAmount && estimate.inputAmount > largeOrderAmount" class="ticket-warning">大额订单，请核对委托金额</p>
               </section>
               </div>
+              <div class="ticket-algorithm-row">
+                <button ref="algorithmTrigger" type="button" class="ticket-algorithm-select" :aria-label="`配置执行算法 ${algorithmLabel}`" :aria-describedby="isScheduledAlgorithm(draft.algorithm) ? 'ticket-algorithm-summary' : undefined" aria-haspopup="dialog" :aria-expanded="page === 'algorithm'" @click="selectAlgorithm(draft.algorithm)">
+                  <span class="app-form-label">算法</span><span class="ticket-algorithm-choice"><b class="app-numeric">{{ algorithmLabel }}</b><span class="app-chevron" aria-hidden="true"></span></span>
+                </button>
+                <span v-if="isScheduledAlgorithm(draft.algorithm)" id="ticket-algorithm-summary" class="ticket-algorithm-summary"><span>执行时间<b class="app-numeric">{{ draft.pov.executionTime?.[0] || '即时' }}–{{ draft.pov.executionTime?.[1] || '收盘' }}</b></span><span>市场成交占比<b class="app-numeric">{{ draft.pov.participation }}%</b></span></span>
+              </div>
               <div v-if="!isManual" class="ticket-fractions" role="group" aria-label="下单比例">
                 <!-- 原生 range 保留鼠标拖动、触控和方向键；Vant 4 当前滑块没有鼠标拖动或方向键处理。 -->
                 <van-slider :model-value="draft.fraction" :min="0" :max="100" :step="1" :disabled="!symbol" aria-label="下单比例" :aria-valuetext="`${draft.fraction}%`" @update:model-value="selectFraction" @keydown="onFractionKeydown" />
                 <div class="ticket-fraction-marks"><button v-for="value in [0, 25, 50, 75, 100]" :key="value" type="button" :disabled="!symbol" :aria-pressed="showsFraction && draft.fraction === value" @click="selectFraction(value)">{{ value }}%</button></div>
-              </div>
-              <div v-if="!isManual" class="ticket-algorithm-row">
-                <button type="button" class="ticket-algorithm-trigger" :aria-label="`执行算法：${algorithmLabel}，点击配置`" aria-haspopup="dialog" :aria-expanded="page === 'algorithm'" @click="navigate('algorithm', $event)"><span class="app-form-label">算法</span><span v-if="algorithmSummary" class="ticket-algorithm-summary-text">「{{ algorithmSummary }}」</span><span>{{ algorithmLabel }} <span aria-hidden="true">⌄</span></span></button>
               </div>
               <label v-if="isManual" class="ticket-note"><span class="app-form-label">备注 <small>{{ draft.note.length }}/200</small></span><textarea v-model="draft.note" maxlength="200" rows="3" placeholder="请输入备注"></textarea></label>
               <dl v-if="!isManual" class="ticket-estimates ticket-capacity" aria-label="下单可用数量"><div v-if="showBuy"><dt>最大可买</dt><dd>{{ number(estimate.maxBuy) }} 股</dd></div><div v-if="showSell"><dt>最大可卖</dt><dd>{{ number(estimate.maxSell) }} 股</dd></div></dl>
@@ -477,7 +474,7 @@ function handleKeyboard(event) {
     <template v-else-if="page === 'confirm' && snapshot">
       <div class="order-entry-scroll ticket-confirm">
         <p v-if="snapshot.exceedsMaxBuy" class="ticket-error" role="alert">订单数量大于最大可买数量，委托可能不会成功，请确认。</p>
-        <h3><span :class="snapshot.side === 'buy' ? 'equity-positive' : 'equity-negative'">{{ snapshot.side === 'buy' ? '买入' : '卖出' }}</span> {{ snapshot.symbol.name }} <small>{{ snapshot.symbol.code }}</small></h3><dl><div><dt>订单价格 ({{ symbolCurrency }})</dt><dd>{{ snapshot.type === 'limit' ? priceText(snapshot.price) : '市价' }}</dd></div><div><dt>{{ isAmend ? '改后订单总数量 (股)' : '订单数量 (股)' }}</dt><dd>{{ number(snapshot.quantity) }}</dd></div><div><dt>预估金额 ({{ symbolCurrency }})</dt><dd>{{ snapshot.price > 0 ? money(snapshot.amount) : '--' }}</dd></div><div><dt>下单账户</dt><dd>{{ accountLabel(snapshot.account) }}</dd></div><div><dt>订单类型</dt><dd>{{ snapshot.execution === 'highTouch' ? '手工单' : '系统单' }}</dd></div><div><dt>执行算法</dt><dd>{{ snapshot.algorithm }}</dd></div><div><dt>订单方式</dt><dd>{{ snapshot.type === 'limit' ? '限价单' : '市价单' }}</dd></div><template v-if="['POV', 'TWAP', 'VWAP'].includes(snapshot.algorithm)"><div><dt>运行时间</dt><dd>{{ snapshot.pov.executionTime ? `${snapshot.pov.executionTime[0] || '即时'}–${snapshot.pov.executionTime[1] || '收盘'}` : `${snapshot.pov.hours} 时 ${snapshot.pov.minutes} 分` }}</dd></div><div><dt>市场成交占比</dt><dd>{{ snapshot.pov.participation }}%</dd></div></template><div v-if="snapshot.inputAmount !== null"><dt>订单金额 ({{ symbolCurrency }})</dt><dd>{{ money(snapshot.inputAmount) }}</dd></div><div v-if="snapshot.note"><dt>备注</dt><dd>{{ snapshot.note }}</dd></div></dl></div>
+        <h3><span :class="snapshot.side === 'buy' ? 'equity-positive' : 'equity-negative'">{{ snapshot.side === 'buy' ? '买入' : '卖出' }}</span> {{ snapshot.symbol.name }} <small>{{ snapshot.symbol.code }}</small></h3><dl><div><dt>订单价格 ({{ symbolCurrency }})</dt><dd>{{ snapshot.type === 'limit' ? priceText(snapshot.price) : '市价' }}</dd></div><div><dt>{{ isAmend ? '改后订单总数量 (股)' : '订单数量 (股)' }}</dt><dd>{{ number(snapshot.quantity) }}</dd></div><div><dt>预估金额 ({{ symbolCurrency }})</dt><dd>{{ snapshot.price > 0 ? money(snapshot.amount) : '--' }}</dd></div><div><dt>下单账户</dt><dd>{{ accountLabel(snapshot.account) }}</dd></div><div><dt>订单类型</dt><dd>{{ snapshot.execution === 'highTouch' ? '手工单' : '系统单' }}</dd></div><div><dt>执行算法</dt><dd>{{ snapshot.algorithm }}</dd></div><div><dt>订单方式</dt><dd>{{ snapshot.type === 'limit' ? '限价单' : '市价单' }}</dd></div><template v-if="isScheduledAlgorithm(snapshot.algorithm)"><div><dt>执行时间</dt><dd>{{ snapshot.pov.executionTime?.[0] || '系统提交时间' }} – {{ snapshot.pov.executionTime?.[1] || '标的收盘时间' }}</dd></div><div><dt>市场成交占比</dt><dd>{{ snapshot.pov.participation }}%</dd></div></template><div v-if="snapshot.inputAmount !== null"><dt>订单金额 ({{ symbolCurrency }})</dt><dd>{{ money(snapshot.inputAmount) }}</dd></div><div v-if="snapshot.note"><dt>备注</dt><dd>{{ snapshot.note }}</dd></div></dl></div>
       <div v-if="isAmend" class="ticket-amend-confirm app-numeric">已成 {{ number(snapshot.filled) }} 股保持不变</div><p v-if="error" class="ticket-error" role="alert">{{ error }}</p>
       <footer class="ticket-footer ticket-secondary-actions"><button type="button" @click="back">返回</button><button type="button" class="ticket-primary" :disabled="isPaused" @click="confirmDemo">确认{{ isAmend ? '改单' : snapshot.side === 'buy' ? '买入' : '卖出' }}</button></footer>
     </template>
@@ -485,12 +482,13 @@ function handleKeyboard(event) {
       <div class="order-entry-scroll ticket-complete"><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="20"/><path d="m14 24 7 7 14-14"/></svg><h3>{{ isAmend ? '改单已完成' : '订单已确认' }}</h3><p v-if="doneMessage">{{ doneMessage }}</p><p v-if="snapshot">{{ snapshot.symbol.name }} · {{ snapshot.side === 'buy' ? '买入' : '卖出' }} {{ number(snapshot.quantity) }} 股</p></div><footer class="ticket-footer ticket-secondary-actions"><button type="button" class="ticket-primary" @click="close">完成</button></footer>
     </template>
   </van-popup>
-  <van-popup :show="show && page === 'algorithm'" position="center" round class="equity-order-sheet equity-algorithm-dialog ticket-entry-sheet" :class="{ 'ticket-pov-dialog': design === 'baseline', 'is-dma': algorithmDraft.value === 'DMA' }" overlay-class="equity-sheet-overlay equity-algorithm-overlay" :overlay-props="{ 'aria-hidden': 'true', tabindex: -1 }" :duration=".2" :aria-label="'执行算法'" aria-modal="true" @update:show="value => { if (!value) back() }" @opened="algorithmHeading?.focus()" @keydown.stop="handleKeyboard">
-    <header class="order-sheet-heading"><h2 ref="algorithmHeading" tabindex="-1">{{ '执行算法' }}</h2><EquitySheetClose aria-label="关闭执行算法弹窗" @click="back" /></header>
+  <van-popup :show="show && page === 'algorithm'" position="center" round class="equity-order-sheet equity-algorithm-dialog ticket-entry-sheet" :class="{ 'ticket-pov-dialog': design === 'baseline' }" overlay-class="equity-sheet-overlay equity-algorithm-overlay" :overlay-props="{ 'aria-hidden': 'true', tabindex: -1 }" :duration=".2" aria-label="执行算法" aria-modal="true" @update:show="value => { if (!value) back() }" @opened="algorithmHeading?.focus()" @keydown.stop="handleKeyboard">
+    <header class="order-sheet-heading"><h2 ref="algorithmHeading" tabindex="-1">执行算法</h2><EquitySheetClose aria-label="关闭执行算法弹窗" @click="back" /></header>
     <div class="order-entry-scroll ticket-settings">
       <van-tabs v-model:active="algorithmDraft.value" type="card" :ellipsis="false" :duration="0" class="ticket-algorithm-tabs" @keydown="handleAlgorithmKeydown">
         <van-tab v-for="option in algorithmDialogOptions" :key="option.value" :name="option.value" :title="option.label">
-          <div v-if="option.value !== 'DMA'" class="ticket-algorithm-params"><div class="ticket-time-caption"><label class="app-form-label">选择时间</label></div><div class="ticket-time-range"><AppSelectField v-model="algorithmDraft.executionTime[0]" label="开始时间" :default-value="defaultStartTime" :options="[{ text: '系统提交时间', value: '' }, ...executionTimeOptions]" /><span>–</span><AppSelectField v-model="algorithmDraft.executionTime[1]" label="结束时间" :options="[{ text: '标的收盘', value: '' }, ...executionTimeOptions]" /></div><p v-if="algorithmTimeError" class="ticket-error" role="alert">{{ algorithmTimeError }}</p><div class="ticket-time-shortcuts"><button v-for="shortcut in [[10, '10m'], [20, '20m'], [60, '1h'], ['morning', '到中午收盘'], ['close', '到下午收盘']]" :key="shortcut[0]" type="button" @click="chooseExecutionTime(shortcut[0])">{{ shortcut[1] }}</button></div><label class="app-form-label" for="mobile-pov-participation">市场成交占比</label><div class="ticket-participation"><input id="mobile-pov-participation" v-model.number="algorithmDraft.participation" type="text" inputmode="numeric"><span>%</span></div><p v-if="algorithmParticipationError" class="ticket-error" role="alert">{{ algorithmParticipationError }}</p></div>
+          <div v-if="isScheduledAlgorithm(option.value)" class="ticket-algorithm-params"><EquityExecutionTimeRange v-model="algorithmDraft.executionTime" :symbol="symbol" /><label class="app-form-label" :for="`mobile-algorithm-participation-${option.value}`">市场成交占比</label><div class="ticket-participation"><input :id="`mobile-algorithm-participation-${option.value}`" v-model.number="algorithmDraft.participation" type="text" inputmode="numeric"><span>%</span></div><p v-if="algorithmParameterError" class="ticket-error" role="alert">{{ algorithmParameterError }}</p></div>
+          <p v-else class="ticket-algorithm-note">DMA 无需配置执行参数</p>
         </van-tab>
       </van-tabs>
     </div>

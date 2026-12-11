@@ -91,7 +91,7 @@ export function detailSections(kind, row, index) {
   if (kind === 'positions') return [
     { title: '持仓信息', fields: [...basic.filter(item => item.key !== 'index'), field('direction', '多空方向', row.direction === '多' ? '做多' : '做空'), ...account] },
     { title: '价格与数量', fields: [field('price', '持仓均价 / 最新价', `${price(row.cost, row.market)} / ${price(row.price, row.market)}`), quantity('opening', '期初数量'), quantity('qty', '持仓数量'), quantity('available', '可用数量')] },
-    { title: '市值与盈亏', fields: [money('value', '市值'), field('marginOccupied', '保证金占用(CNY)', formatNumber(positionMarginInCny(row))), field('marginRate', '保证金率', row.marginRate == null ? '--' : `${formatNumber(row.marginRate)}%`), ...[['totalProfit', '总盈亏'], ['dailyRealizedProfit', '实现盈亏'], ['floatingProfit', '浮动盈亏']].map(([key, label]) => field(key, label, signedMoney(row[key]), { tone: pnlClass(row[key]) }))] },
+    { title: '市值与盈亏', fields: [money('value', '市值'), field('marginOccupied', '保证金占用(CNY)', formatNumber(positionMarginInCny(row))), field('marginRate', '保证金率', row.marginRate == null ? '--' : `${formatNumber(row.marginRate)}%`), ...[['totalProfit', '总盈亏'], ['dailyRealizedProfit', '当日实现盈亏'], ['floatingProfit', '浮动盈亏']].map(([key, label]) => field(key, label, signedMoney(row[key]), { tone: pnlClass(row[key]) }))] },
     ...remarks,
   ]
   const execution = [...account, field('orderType', '订单类型', row.orderType), field('algorithm', '执行算法', row.algorithm)]

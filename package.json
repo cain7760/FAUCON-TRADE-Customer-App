@@ -1,12 +1,17 @@
 {
   "name": "faucon-trade-customer-mobile",
   "private": true,
-  "version": "1.26.1126",
+  "version": "1.26.1210",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:install": "node scripts/preview-service.mjs install",
+    "preview:start": "node scripts/preview-service.mjs start",
+    "preview:restart": "node scripts/preview-service.mjs restart",
+    "preview:status": "node scripts/preview-service.mjs status",
+    "preview:stop": "node scripts/preview-service.mjs stop"
   },
   "dependencies": {
     "@element-plus/icons-vue": "^2.3.1",

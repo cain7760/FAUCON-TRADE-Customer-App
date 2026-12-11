@@ -9,12 +9,19 @@ const column = (kind, key) => recordTableColumns(kind).find(item => item.key ===
 test('持仓表移除序号和期初数量，保留后续列顺序及成交序号', () => {
   const positions = recordTableColumns('positions')
   assert.ok(positions.every(item => !['index', 'opening'].includes(item.key)))
-  assert.deepEqual(positions.slice(0, 4).map(item => item.key), ['price', 'floatingProfit', 'holdingQty', 'valueWan'])
+  assert.deepEqual(positions.slice(0, 5).map(item => item.key), ['price', 'floatingProfit', 'dailyRealizedProfit', 'holdingQty', 'valueWan'])
   assert.ok(recordTableColumns('trades').some(item => item.key === 'index'))
 })
 test('市值与可用数量共用双行列，浮动盈亏位于含标的的第三列', () => {
   const positions = recordTableColumns('positions')
   assert.equal(positions.findIndex(item => item.key === 'floatingProfit') + 2, 3)
+  const realized = column('positions', 'dailyRealizedProfit')
+  assert.match(realized.hint, /先进先出/)
+  assert.deepEqual(ids(sortTableRecords([
+    { id: 'high', dailyRealizedProfit: 100 },
+    { id: 'low', dailyRealizedProfit: -20 },
+    { id: 'mid', dailyRealizedProfit: 2 },
+  ], 'positions', realized, 'ascending')), ['low', 'mid', 'high'])
   assert.ok(!positions.some(item => item.key === 'available'))
   const combined = column('positions', 'valueWan')
   assert.equal(combined.title, '市值')
@@ -46,10 +53,10 @@ test('基线持仓数量与可用数量双行显示，市值独立且仍按各�
   assert.deepEqual(ids(sortTableRecords(rows, 'positions', value, 'ascending')), ['high', 'low'])
   assert.equal(recordTableColumns('positions', 'c').find(item => item.key === 'valueWan').secondTitle, '可用数量')
 })
-test('基线持仓前五列不变，后续按 Customer Web 默认字段补期初数量并排除备注', () => {
+test('基线持仓在浮动盈亏后展示当日实现盈亏，后续补期初数量并排除备注', () => {
   const columns = recordTableColumns('positions', 'baseline')
-  assert.deepEqual(columns.slice(0, 4).map(column => column.key), ['price', 'floatingProfit', 'holdingQty', 'valueWan'])
-  assert.deepEqual(columns.slice(4).map(column => column.key), ['opening', 'marginOccupied', 'marginRate', 'account', 'market', 'currency', 'direction'])
+  assert.deepEqual(columns.slice(0, 5).map(column => column.key), ['price', 'floatingProfit', 'dailyRealizedProfit', 'holdingQty', 'valueWan'])
+  assert.deepEqual(columns.slice(5).map(column => column.key), ['opening', 'marginOccupied', 'marginRate', 'account', 'market', 'currency', 'direction'])
   const opening = columns.find(column => column.key === 'opening')
   assert.equal(opening.value({ opening: 9300.125 }), '9,300.125')
   assert.equal(opening.value({}), '0')
@@ -90,7 +97,8 @@ test('排序按升序、降序、默认循环，新列从升序开始', () => {
   sort = nextTableSort(sort, 'price')
   assert.equal(sort.direction, 'descending')
   assert.equal(nextTableSort(sort, 'price').direction, 'none')
-  assert.deepEqual(nextTableSort(sort, 'name'), { key: 'name', direction: 'ascending' })
+  assert.deepEqual(nextTableSort(sort, 'code'), { key: 'code', direction: 'ascending' })
+  assert.strictEqual(nextTableSort(sort, 'name'), sort)
 })
 test('原始数值比较，空值双向置底，同值稳定且不修改输入', () => {
   const rows = [{ id: 'large', filledAmount: 1000000 }, { id: 'two', filledAmount: 2 }, { id: 'empty', filledAmount: null }, { id: 'negative', filledAmount: -5 }, { id: 'equal', filledAmount: 2 }, { id: 'zero', filledAmount: 0 }]

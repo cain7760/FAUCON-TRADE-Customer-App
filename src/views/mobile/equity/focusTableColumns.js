@@ -13,7 +13,6 @@ const identityColumns = [
   { key: 'name', title: '证券名称', width: 100, text: true, value: row => row.name },
 ]
 
-// 对齐当前 PC columnOptions：持仓总盈亏/实现盈亏保留于详情，不是当前可配置表格列。
 export function focusTableColumns(kind) {
   const columns = recordTableColumns(kind).filter(column => !['index', 'code', 'name'].includes(column.key))
   if (kind === 'positions') {
@@ -21,7 +20,7 @@ export function focusTableColumns(kind) {
     byKey.set('opening', { key: 'opening', title: '期初数量', width: 88, value: row => quantities(row.opening ?? 0) })
     byKey.set('available', { key: 'available', title: '可用数量', width: 88, value: row => quantities(row.available) })
     byKey.set('valueWan', { key: 'valueWan', title: '市值', width: 104, value: row => formatNumber(row.value) })
-    const order = ['price', 'opening', 'holdingQty', 'available', 'valueWan', 'marginOccupied', 'marginRate', 'floatingProfit', 'account', 'market', 'currency', 'direction', 'orderRemark', 'traderRemark']
+    const order = ['price', 'opening', 'holdingQty', 'available', 'valueWan', 'marginOccupied', 'marginRate', 'floatingProfit', 'dailyRealizedProfit', 'account', 'market', 'currency', 'direction', 'orderRemark', 'traderRemark']
     return [...identityColumns, ...order.map(key => byKey.get(key))]
   }
   if (kind === 'orders') return [...identityColumns, ...columns]
@@ -52,8 +51,8 @@ export function sortFocusRecords(records, kind, column, direction) {
 export function focusExportData(kind, rows) {
   if (kind === 'positions') return {
     filename: '持仓列表.csv',
-    header: ['多空方向', '证券代码', '证券名称', '持仓均价', '最新价', '期初数量', '持仓数量', '可用数量', '市值', '保证金占用(CNY)', '保证金率', '浮动盈亏', '下单账户', '市场', '币种', '订单类型', '执行算法', '下单备注', '交易员备注'],
-    records: rows.map(row => [row.direction, `${row.code}.${row.market}`, row.name, price(row.cost, row.market), price(row.price, row.market), quantities(row.opening), quantities(row.qty), quantities(row.available), formatNumber(row.value), formatNumber(positionMarginInCny(row)), `${row.marginRate}%`, signedMoney(row.floatingProfit), accountLabel(row.account), market(row), currency(row), row.orderType || '--', row.algorithm || '--', row.orderRemark || '--', row.traderRemark || '--']),
+    header: ['多空方向', '证券代码', '证券名称', '持仓均价', '最新价', '期初数量', '持仓数量', '可用数量', '市值', '保证金占用(CNY)', '保证金率', '浮动盈亏', '当日实现盈亏', '下单账户', '市场', '币种', '订单类型', '执行算法', '下单备注', '交易员备注'],
+    records: rows.map(row => [row.direction, `${row.code}.${row.market}`, row.name, price(row.cost, row.market), price(row.price, row.market), quantities(row.opening), quantities(row.qty), quantities(row.available), formatNumber(row.value), formatNumber(positionMarginInCny(row)), `${row.marginRate}%`, signedMoney(row.floatingProfit), signedMoney(row.dailyRealizedProfit), accountLabel(row.account), market(row), currency(row), row.orderType || '--', row.algorithm || '--', row.orderRemark || '--', row.traderRemark || '--']),
   }
   if (kind === 'orders') return {
     filename: '订单记录.csv',
