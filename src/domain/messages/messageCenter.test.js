@@ -12,6 +12,22 @@ const order = (id = '100090020261028001') => ({ id, orderNo: id, account: 'TZS_T
   status: '已报', side: 'buy', quantity: 100, filledQuantity: 0, price: 11.78, orderType: '系统单', orderTime: '2026-10-28 10:00:00' })
 const storage = () => { const values = new Map(); return { getItem: key => values.get(key) || null, setItem: (key, value) => values.set(key, value) } }
 
+test('旧的全已读缓存只补一条未读演示，保留阅读记录且读后刷新不会复活', () => {
+  const saved = storage(), previous = model.initialMessageState()
+  previous.messages = previous.messages.filter(row => row.id !== 'demo-unread-20261210')
+  model.markMessagesRead(previous)
+  model.saveMessages(saved, previous)
+  const center = createMessageCenter(saved)
+  assert.equal(center.unread.value, 1)
+  assert.ok(previous.messages.every(old => model.loadMessages(saved).messages.find(row => row.id === old.id)?.unread === false))
+  const sample = center.messages.value.find(row => row.id === 'demo-unread-20261210')
+  assert.equal(sample.title, '演示消息')
+  center.markRead(sample.id)
+  const restored = createMessageCenter(saved)
+  assert.equal(restored.unread.value, 0)
+  assert.equal(restored.messages.value.filter(row => row.id === sample.id).length, 1)
+})
+
 test('各分类未读优先且组内时间倒序，阅读后重新排序，不修改原数组', () => {
   const messages = [
     { id: 'read-new', category: '消息', unread: false, time: '2026-10-28 12:00:00' },
@@ -72,18 +88,18 @@ test('新订单、撤单、转手工及状态回到旧值分别留存，编号�
   assert.equal(typeof message.order.orderNo, 'string')
   applyDemoOrderAction(orders, submitted.id, 'cancel', {}, new Date('2026-10-28T02:31:00Z'))
   model.syncOrderMessages(state, orders, '2026-10-28 10:31:00')
-  assert.equal(state.messages[0].title, '订单撤单')
+  assert.equal(state.messages.find(row => row.order).title, '订单撤单')
   assert.equal(message.order.status, '待报') // 原回报快照不会被现订单覆盖。
-  assert.equal(state.messages[0].order.status, '撤单')
+  assert.equal(state.messages.find(row => row.order).order.status, '撤单')
   orders[1].status = '异常'
   model.syncOrderMessages(state, orders, '2026-10-28 10:32:00')
   applyDemoOrderAction(orders, orders[1].id, 'convert', {}, new Date('2026-10-28T02:33:00Z'))
   model.syncOrderMessages(state, orders, '2026-10-28 10:33:00')
-  assert.equal(state.messages[0].title, '订单转手工单')
+  assert.equal(state.messages.find(row => row.order).title, '订单转手工单')
   const count = state.messages.length
   orders[1].status = '已报'
   model.syncOrderMessages(state, orders, '2026-10-28 10:34:00')
-  assert.equal(state.messages[0].title, '订单状态更新 · 已报')
+  assert.equal(state.messages.find(row => row.order).title, '订单状态更新 · 已报')
   orders[1].status = '异常'
   model.syncOrderMessages(state, orders, time)
   assert.equal(state.messages.length, count + 2)
@@ -180,15 +196,15 @@ test('App 容器保持订单源实时联动，消息跳转复用现有订单详�
 test('适当性演示待办暂时隐藏，不删除缓存且不计入分类或底部未读', () => {
   const fresh = createMessageCenter(storage())
   assert.equal(fresh.messages.value.some(row => row.id === 'todo-suitability'), false)
-  assert.equal(fresh.unread.value, 1)
+  assert.equal(fresh.unread.value, 2)
   const saved = storage(), state = model.initialMessageState()
   state.messages.push({ id: 'another-todo', category: '待办', title: '其他待办', content: '保留', time, unread: true })
   model.saveMessages(saved, state)
   const center = createMessageCenter(saved)
   assert.deepEqual(model.filterMessages(center.messages.value, '待办').map(row => row.id), ['another-todo'])
-  assert.equal(center.unread.value, 2)
+  assert.equal(center.unread.value, 3)
   center.markRead('notice-maintenance')
-  assert.equal(center.unread.value, 1)
+  assert.equal(center.unread.value, 2)
   assert.ok(model.loadMessages(saved).messages.some(row => row.id === 'todo-suitability' && row.unread))
   assert.equal(createMessageCenter(saved).messages.value.some(row => row.id === 'todo-suitability'), false)
 })

@@ -1,7 +1,7 @@
 {
   "name": "faucon-trade-customer-mobile",
   "private": true,
-  "version": "1.26.1210",
+  "version": "1.26.1214",
   "type": "module",
   "scripts": {
     "dev": "vite",

@@ -1,6 +1,8 @@
 export const messageCategories = ['全部', '通知', '消息', '待办']
 export const messageStorageKey = 'faucon-customer-app-messages-v1'
 
+const unreadDemoMessage = { id: 'demo-unread-20261210', category: '消息', title: '演示消息', content: '这是一条未读演示消息。点击查看详情后将自动标记为已读，不影响已有消息的阅读记录。', time: '2026-12-10 09:00:00', unread: true }
+
 // 与 Customer PC 的通知/待办样例同源；日期写明，不将历史通知显示为“今天”。
 const notices = [
   { id: 'notice-maintenance', category: '通知', title: '系统例行维护通知', content: '交易系统于 2026 年 9 月 14 日 02:00—04:00 进行例行维护。维护期间，订单查询、资金查询及部分行情服务可能出现短暂延迟，请关注系统通知并确认未完成订单的状态。', time: '2026-09-13 10:20:00', unread: true },
@@ -33,7 +35,7 @@ export function messageBrief(row) {
     ? noticeBriefs[row.id] : null
 }
 
-export const initialMessageState = () => ({ version: 1, messages: notices.map(row => ({ ...row })), revisions: {}, initialized: false, nextId: 1 })
+export const initialMessageState = () => ({ version: 1, messages: [unreadDemoMessage, ...notices].map(row => ({ ...row })), revisions: {}, initialized: false, nextId: 1 })
 
 export function loadMessages(storage) {
   try {
@@ -42,7 +44,10 @@ export function loadMessages(storage) {
       && messageCategories.slice(1).includes(row.category) && ['title', 'content', 'time'].every(key => typeof row[key] === 'string') && typeof row.unread === 'boolean')
       && state.revisions && typeof state.revisions === 'object' && !Array.isArray(state.revisions) && typeof state.initialized === 'boolean'
       && Object.values(state.revisions).every(value => typeof value === 'string') && Number.isSafeInteger(state.nextId) && state.nextId > 0) {
-      return { ...state, messages: [...new Map(state.messages.map(row => [row.id, row])).values()] }
+      const messages = [...new Map(state.messages.map(row => [row.id, row])).values()]
+      // 为已有已读缓存补一条新样例，已保存过的样例（含已读状态）保持原样。
+      if (!messages.some(row => row.id === unreadDemoMessage.id)) messages.push({ ...unreadDemoMessage })
+      return { ...state, messages }
     }
   } catch { /* 存储不可用或损坏时仍可使用本次会话。 */ }
   return initialMessageState()

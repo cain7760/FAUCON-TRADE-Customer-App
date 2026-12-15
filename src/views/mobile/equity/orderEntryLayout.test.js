@@ -339,13 +339,14 @@ test('下单分段及算法 Tab 统一灰色外框和金色选中描边，保留
   assert.match(css, /\.ticket-algorithm-tabs \[role="tab"\]:focus-visible\s*\{[^}]*outline:/)
 })
 
-test('分段只有两端保留外角，中间连接处为直角；算法入口复用标的底色与描边', () => {
+test('仅执行算法 Tab 使用完整圆角，下单分段保持直角连接', () => {
   const css = readFileSync(new URL('./order-entry.css', import.meta.url), 'utf8')
-  for (const selector of ['.ticket-reference-layout .ticket-segment button', '.ticket-algorithm-tabs .van-tab--card']) {
-    assert.match(css.split(selector + ' {')[1].split('}')[0], /border-radius:\s*0/)
-    assert.match(css.split(selector + ':first-child {')[1].split('}')[0], /border-radius:\s*3px 0 0 3px/)
-    assert.match(css.split(selector + ':last-child {')[1].split('}')[0], /border-radius:\s*0 3px 3px 0/)
-  }
+  assert.match(css, /\.ticket-algorithm-tabs \.van-tabs__nav--card\s*\{[^}]*border-radius:\s*8px/)
+  assert.match(css, /\.ticket-algorithm-tabs \.van-tab--card\s*\{[^}]*border-radius:\s*7px/)
+  assert.match(css, /\.ticket-reference-layout \.ticket-segment button\s*\{[^}]*border-radius:\s*0;/)
+  assert.match(css, /\.ticket-reference-layout \.ticket-segment button:first-child\s*\{[^}]*border-radius:\s*3px 0 0 3px/)
+  assert.match(css, /\.ticket-reference-layout \.ticket-segment button:last-child\s*\{[^}]*border-radius:\s*0 3px 3px 0/)
+  assert.match(css, /\.ticket-baseline-order-entry :is\(\.ticket-book, \.ticket-caption\) \.ticket-segment\s*\{[^}]*border-radius:\s*2px/)
   for (const selector of ['.ticket-symbol-control', '.ticket-algorithm-row > button']) {
     const rule = css.split(selector + ' {')[1].split('}')[0]
     assert.match(rule, /background:\s*var\(--app-color-background\)/)

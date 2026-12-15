@@ -216,10 +216,8 @@
 .ticket-footer > p { margin: 8px 0 0; color: var(--app-color-text-secondary); font-size: 10px; text-align: center; }
 .ticket-footer > .ticket-error { margin: 0 0 8px; color: var(--app-color-rise); font-size: 12px; text-align: left; }
 .ticket-algorithm-tabs { --van-tabs-card-height: 44px; --van-tab-font-size: 14px; --van-tabs-default-color: var(--app-color-accent); --van-tabs-nav-background: var(--app-color-control); }
-.ticket-algorithm-tabs .van-tabs__nav--card { margin: 0; overflow: visible; border: 1px solid var(--app-color-frame); border-radius: 4px; background: var(--app-color-control); }
-.ticket-algorithm-tabs .van-tab--card { min-width: 0; flex: 1 0 0; border: 0; border-radius: 0; color: var(--app-color-text-secondary); }
-.ticket-algorithm-tabs .van-tab--card:first-child { border-radius: 3px 0 0 3px; }
-.ticket-algorithm-tabs .van-tab--card:last-child { border-radius: 0 3px 3px 0; }
+.ticket-algorithm-tabs .van-tabs__nav--card { margin: 0; overflow: visible; border: 1px solid var(--app-color-frame); border-radius: 8px; background: var(--app-color-control); }
+.ticket-algorithm-tabs .van-tab--card { min-width: 0; flex: 1 0 0; border: 0; border-radius: 7px; color: var(--app-color-text-secondary); }
 .ticket-algorithm-tabs .van-tab--active { z-index: 1; outline: 1px solid var(--app-color-accent); outline-offset: 0; background: var(--app-color-accent-soft); color: var(--app-color-accent); font-weight: 600; }
 .ticket-algorithm-tabs [role="tab"]:focus-visible { outline: 2px solid var(--app-color-accent); outline-offset: -2px; }
 .ticket-algorithm-params { padding-top: 16px; }
